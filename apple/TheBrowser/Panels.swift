@@ -136,6 +136,13 @@ struct SecurityCentreView: View {
     @EnvironmentObject var store: BrowserStore
     @State private var checks: [CheckItem]?
 
+    private func protectionToggle(_ title: String, _ keyPath: WritableKeyPath<ShieldToggles, Bool>, current: ShieldToggles) -> some View {
+        Toggle(title, isOn: Binding(
+            get: { current[keyPath: keyPath] },
+            set: { value in store.updateShield { $0.custom[keyPath: keyPath] = value } }
+        ))
+    }
+
     var body: some View {
         let sh = store.state.settings.shield
         List {
@@ -163,12 +170,19 @@ struct SecurityCentreView: View {
             if sh.level == "custom" {
                 Section("Custom protections") {
                     let c = sh.custom
-                    func tog(_ title: String, _ kp: WritableKeyPath<ShieldToggles, Bool>) -> some View { Toggle(title, isOn: Binding(get: { c[keyPath: kp] }, set: { v in store.updateShield { $0.custom[keyPath: kp] = v } })) }
-                    tog("Third-party trackers", \.trackers); tog("Third-party ads", \.ads); tog("Social media trackers", \.social); tog("Third-party cookies", \.thirdPartyCookies)
-                    tog("Canvas fingerprinting", \.fpCanvas); tog("WebGL fingerprinting", \.fpWebgl); tog("Audio fingerprinting", \.fpAudio)
-                    tog("Font fingerprinting", \.fpFonts); tog("Browser-API fingerprinting", \.fpApis)
-                    tog("Remove tracking parameters", \.stripParams); tog("Skip tracking redirects", \.bounce)
-                    tog("Hide cookie-consent banners", \.consent); tog("Hide ad slots", \.cosmeticAds)
+                    protectionToggle("Third-party trackers", \.trackers, current: c)
+                    protectionToggle("Third-party ads", \.ads, current: c)
+                    protectionToggle("Social media trackers", \.social, current: c)
+                    protectionToggle("Third-party cookies", \.thirdPartyCookies, current: c)
+                    protectionToggle("Canvas fingerprinting", \.fpCanvas, current: c)
+                    protectionToggle("WebGL fingerprinting", \.fpWebgl, current: c)
+                    protectionToggle("Audio fingerprinting", \.fpAudio, current: c)
+                    protectionToggle("Font fingerprinting", \.fpFonts, current: c)
+                    protectionToggle("Browser-API fingerprinting", \.fpApis, current: c)
+                    protectionToggle("Remove tracking parameters", \.stripParams, current: c)
+                    protectionToggle("Skip tracking redirects", \.bounce, current: c)
+                    protectionToggle("Hide cookie-consent banners", \.consent, current: c)
+                    protectionToggle("Hide ad slots", \.cosmeticAds, current: c)
                     Picker("Referrer", selection: Binding(get: { c.referrer }, set: { v in store.updateShield { $0.custom.referrer = v } })) {
                         Text("Site default").tag("default"); Text("Minimal").tag("strict-origin-when-cross-origin"); Text("Same-origin only").tag("same-origin"); Text("None").tag("no-referrer")
                     }
