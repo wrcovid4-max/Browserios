@@ -106,6 +106,10 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     }
 
     func load(_ s: String) { loadChecked(s) }
+    func goHome() {
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
+    }
 
     /// Re-applies protection settings to a live page. Request rules change at once; page-start scripts run on the next load.
     func updateContext(_ ctx: SessionContext) {

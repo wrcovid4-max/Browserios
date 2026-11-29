@@ -50,20 +50,33 @@ struct CheckItem: Identifiable { let id = UUID(); let title: String; let status:
 struct SettingsView: View {
     @EnvironmentObject var store: BrowserStore
     @Environment(\.dismiss) private var dismiss
+    @State private var infoSection: String?
     private let sections: [(id: String, title: String, icon: String)] = [
-        ("security", "Security & Privacy", "shield.lefthalf.filled"), ("spaces", "Spaces", "square.grid.2x2"), ("profiles", "Profiles", "person.2"),
+        ("appearance", "Appearance", "paintpalette"), ("security", "Security & Privacy", "shield.lefthalf.filled"), ("spaces", "Spaces", "square.grid.2x2"), ("profiles", "Profiles", "person.2"),
         ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
         ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
         ("reading", "Reading list", "book"), ("extensions", "Extensions", "puzzlepiece.extension"), ("privacy", "Privacy", "eyeglasses"),
-        ("appearance", "Appearance", "paintpalette"), ("gemini", "Gemini", "sparkles"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
+        ("gemini", "Gemini", "sparkles"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
     ]
     var body: some View {
         NavigationSplitView {
-            List(sections, id: \.id, selection: Binding(get: { store.settingsSection }, set: { store.settingsSection = $0 })) { s in Label(s.title, systemImage: s.icon) }
+            List(sections, id: \.id, selection: Binding(get: { store.settingsSection }, set: { store.settingsSection = $0 })) { s in
+                    HStack(spacing: 8) {
+                        Label(s.title, systemImage: s.icon)
+                        Spacer(minLength: 4)
+                        Button { infoSection = s.id } label: {
+                            Image(systemName: "info.circle").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("About " + s.title)
+                    }
+                    .tag(s.id)
+                }
                 .navigationTitle("Settings")
         } detail: {
             Group {
-                switch store.settingsSection ?? "security" {
+                switch store.settingsSection ?? "appearance" {
+                case "appearance": AppearanceSettingsView()
                 case "security": SecurityCentreView()
                 case "spaces": SpacesSettingsView()
                 case "profiles": ProfilesSettingsView()
@@ -77,7 +90,6 @@ struct SettingsView: View {
                 case "reading": ReadingSettingsView()
                 case "extensions": ExtensionsSettingsView()
                 case "privacy": PrivacySettingsView()
-                case "appearance": AppearanceSettingsView()
                 case "gemini": GeminiSettingsView()
                 case "sync": SyncSettingsView()
                 default: AboutView()
@@ -86,6 +98,35 @@ struct SettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .frame(minWidth: 640, minHeight: 560)
+        .alert("About " + (sections.first(where: { $0.id == infoSection })?.title ?? "Settings"),
+               isPresented: Binding(get: { infoSection != nil }, set: { if !$0 { infoSection = nil } }),
+               presenting: infoSection) { _ in
+            Button("Got it", role: .cancel) {}
+        } message: { id in
+            Text(sectionInfo(id))
+        }
+    }
+
+    private func sectionInfo(_ id: String) -> String {
+        switch id {
+        case "appearance": return "Customise Hydrogen's background, colours, sidebar and browser appearance. These settings change the app interface, not websites."
+        case "security": return "Review protection levels, HTTPS behaviour, connection checks, permissions and security events. Unsupported WebKit capabilities are identified rather than represented as active protection."
+        case "spaces": return "Organise tabs into separate Spaces. Each Space can use its own Profile and visual identity."
+        case "profiles": return "Profiles keep browsing identities and website data separate. Switching Profiles does not silently transfer a site's login session."
+        case "routing": return "Air Traffic Control routes matching domains to the Space and Profile you choose. Profile changes require confirmation."
+        case "permissions": return "Review website requests and manage permissions granted to sites. Private-session permissions are temporary."
+        case "passwords": return "Manage saved credentials in the protected vault. Unlocking requires device authentication when available."
+        case "bookmarks": return "Manage saved pages and bookmark collections."
+        case "history": return "Review and clear browsing history."
+        case "downloads": return "Review downloaded files and their status."
+        case "notes": return "Keep research notes and clips associated with pages."
+        case "reading": return "Save pages for offline reading and manage your reading list."
+        case "extensions": return "Review installed extensions and the site access each extension has been granted."
+        case "privacy": return "Configure privacy protections, tracking controls and site-specific exceptions."
+        case "gemini": return "Configure Gemini and review how page content is handled before anything is sent to the service."
+        case "sync": return "Configure encrypted browser-data synchronisation between supported Hydrogen clients."
+        default: return "Hydrogen version, platform capabilities and project information."
+        }
     }
 }
 

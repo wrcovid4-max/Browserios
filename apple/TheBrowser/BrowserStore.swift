@@ -219,6 +219,17 @@ final class BrowserStore: ObservableObject {
     }
 
     // MARK: tabs
+    /// Return the active tab to Hydrogen's start page without creating duplicate tabs.
+    func goHome() {
+        guard let tab = activeTab else {
+            _ = newTab(openCommandBar: false)
+            return
+        }
+        sessions[tab.id]?.goHome()
+        update(tab.id) { $0.url = ""; $0.title = "New tab" }
+        commandBarOpen = false
+    }
+
     @discardableResult
     func newTab(url: String = "", spaceId: String? = nil, openCommandBar: Bool = true, isPrivate: Bool = false) -> String {
         let t = BrowserTab(id: UUID().uuidString, spaceId: spaceId ?? state.activeSpaceId, url: url, isPrivate: isPrivate)

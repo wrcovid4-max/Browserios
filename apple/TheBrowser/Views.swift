@@ -223,7 +223,11 @@ struct DetailView: View {
         }
         .fileImporter(isPresented: $pdfPicking, allowedContentTypes: [.pdf]) { r in if case .success(let u) = r { store.openPDFFile(u) } }
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) { NavButtons() }
+            ToolbarItemGroup(placement: .navigation) {
+                Button { store.goHome() } label: { Image(systemName: "house") }
+                    .accessibilityLabel("Home")
+                NavButtons()
+            }
             ToolbarItem(placement: .principal) { AddressPill() }
             ToolbarItemGroup(placement: .primaryAction) {
                 if let l = store.netSpeed.label { Button { store.netSpeed.retest(store.state.settings.netSpeed) } label: { Text(l).font(.caption2) } }
@@ -244,6 +248,8 @@ struct DetailView: View {
                 } label: { Image(systemName: "ellipsis.circle") }
             }
         }
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
     }
 }
 
@@ -291,8 +297,11 @@ struct AddressPill: View {
                 if t.isPrivate { Text("🕶").font(.caption) }
             }
             Button { store.commandBarOpen = true } label: {
-                Text(store.activeTab.flatMap { AirTrafficControl.host(of: $0.url) } ?? "Search or enter address").lineLimit(1)
-                    .frame(minWidth: 180, maxWidth: 420)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Text(store.activeTab.flatMap { $0.url.isEmpty ? nil : $0.url } ?? "Search or enter address")
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .frame(minWidth: 180, maxWidth: 420, alignment: .leading)
             }.buttonStyle(.plain)
         }
         .padding(.vertical, 6).padding(.horizontal, 12).glassCapsule()
