@@ -138,7 +138,7 @@ struct SecurityCentreView: View {
 
     var body: some View {
         let sh = store.state.settings.shield
-        Form {
+        List {
             Section {
                 Toggle(sh.enabled ? "Protection is ON" : "Protection is OFF", isOn: Binding(get: { sh.enabled }, set: { v in store.updateShield { $0.enabled = v } })).font(.headline)
                 Picker("Level", selection: Binding(get: { sh.level }, set: { v in store.updateShield { $0.level = v } })) {
@@ -194,7 +194,7 @@ struct SecurityCentreView: View {
             Section("How your data is handled") {
                 Text("• No analytics, no telemetry, no accounts. History stays on this device and is never sent for analytics or to a security provider.\n• Safe Browsing is Apple's Fraudulent Website Warning in WebKit (Google Safe Browsing, or Tencent in mainland China). It checks a local list and may send partial URL hashes for matches. That is the only security provider.\n• Optional, off unless you use them: search suggestions (your typing goes to the search engine), Gemini (only what you confirm), the breach check (first 5 characters of a password hash).\n• Private browsing doesn't make you anonymous: websites, your network and your internet provider can still see your activity.").font(.footnote)
             }
-        }.formStyle(.grouped).navigationTitle("Security & Privacy")
+        }.listStyle(.insetGrouped).navigationTitle("Security & Privacy")
     }
 
     private func runCheck() -> [CheckItem] {
