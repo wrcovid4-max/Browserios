@@ -37,6 +37,8 @@ struct BrowserTab: Codable, Identifiable, Hashable {
     var pinned: Bool = false
     var favourite: Bool = false
     var temporary: Bool = false
+    /// Hidden tabs remain open but are removed from the normal tab list.
+    var isHidden: Bool? = nil
     var groupId: String? = nil
     var lastActive: Int64 = nowMillis()
     /// Private tabs use a non-persistent data store and are never written to disk.

@@ -240,9 +240,22 @@ final class BrowserStore: ObservableObject {
     }
 
     func select(_ id: String) {
-        guard let t = tab(id) else { return }
+        guard let t = tab(id), t.isHidden != true else { return }
         state.activeTabId = id; state.activeSpaceId = t.spaceId
         update(id) { $0.lastActive = nowMillis() }
+    }
+
+    func toggleHidden(_ id: String) {
+        guard let t = tab(id), !t.isPrivate else { return }
+        let hide = t.isHidden != true
+        if hide && state.activeTabId == id {
+            if let next = state.tabs.first(where: { $0.spaceId == t.spaceId && !$0.isPrivate && $0.isHidden != true && $0.id != id }) {
+                select(next.id)
+            } else {
+                _ = newTab(spaceId: t.spaceId, openCommandBar: false)
+            }
+        }
+        update(id) { $0.isHidden = hide ? true : nil }
     }
 
     func close(_ id: String) {

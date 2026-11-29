@@ -35,7 +35,13 @@ struct ContentView: View {
                 SidebarView().navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 340)
             } detail: {
                 HStack(spacing: 0) {
-                    DetailView()
+                    HStack(spacing: 0) {
+                        if !wide && geo.size.width >= 440 {
+                            CompactTabRail().frame(width: 68)
+                            Divider()
+                        }
+                        DetailView()
+                    }
                     if store.geminiOpen && wide { Divider(); GeminiPanel().frame(width: 360) }
                 }
             }
@@ -100,7 +106,8 @@ struct SidebarView: View {
 
     var body: some View {
         let space = store.activeSpace
-        let inSpace = store.state.tabs.filter { $0.spaceId == space.id && !$0.isPrivate }
+        let inSpace = store.state.tabs.filter { $0.spaceId == space.id && !$0.isPrivate && $0.isHidden != true }
+        let hiddenTabs = store.state.tabs.filter { $0.spaceId == space.id && !$0.isPrivate && $0.isHidden == true }
         let privateTabs = store.state.tabs.filter { $0.isPrivate }
         VStack(spacing: 0) {
             List {
@@ -121,6 +128,17 @@ struct SidebarView: View {
                     }
                 }
                 Section("Today") { ForEach(inSpace.filter { !$0.pinned && !$0.favourite && $0.groupId == nil }) { row($0) } }
+                if !hiddenTabs.isEmpty {
+                    Section("Hidden") {
+                        ForEach(hiddenTabs) { tab in
+                            HStack {
+                                Text(tab.displayTitle).lineLimit(1)
+                                Spacer()
+                                Button("Show") { store.toggleHidden(tab.id) }
+                            }
+                        }
+                    }
+                }
                 if !privateTabs.isEmpty { Section("Private") { ForEach(privateTabs) { row($0) } } }
             }
             .listStyle(.sidebar)
@@ -194,8 +212,78 @@ struct SidebarView: View {
             Button(t.pinned ? "Unpin" : "Pin") { store.togglePin(t.id) }
             Button(t.favourite ? "Remove favourite" : "Make favourite") { store.toggleFavourite(t.id) }
             Button(t.temporary ? "Keep tab" : "Make temporary") { store.toggleTemporary(t.id) }
+            Button("Hide tab") { store.toggleHidden(t.id) }
             Button("New group with this tab…") { groupFor = t.id }
             Button("Close tab", role: .destructive) { store.close(t.id) }
+        }
+    }
+}
+
+
+// MARK: - Compact tab rail for narrow foldables / expanded phone windows
+
+struct CompactTabRail: View {
+    @EnvironmentObject var store: BrowserStore
+    @State private var showHidden = false
+
+    private var visibleTabs: [BrowserTab] {
+        store.state.tabs.filter { $0.spaceId == store.activeSpace.id && !$0.isPrivate && $0.isHidden != true }
+    }
+    private var hiddenTabs: [BrowserTab] {
+        store.state.tabs.filter { $0.spaceId == store.activeSpace.id && !$0.isPrivate && $0.isHidden == true }
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Button { store.newTab() } label: {
+                Image(systemName: "plus").frame(width: 44, height: 44)
+            }
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(visibleTabs) { tab in
+                        Button { store.select(tab.id) } label: {
+                            Image(systemName: store.state.activeTabId == tab.id ? "globe.americas.fill" : "globe")
+                                .frame(width: 44, height: 44)
+                                .background(store.state.activeTabId == tab.id ? Color.accentColor.opacity(0.16) : .clear,
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tab.displayTitle)
+                        .contextMenu {
+                            Button(tab.pinned ? "Unpin" : "Pin") { store.togglePin(tab.id) }
+                            Button(tab.favourite ? "Remove favourite" : "Make favourite") { store.toggleFavourite(tab.id) }
+                            Button("Hide tab") { store.toggleHidden(tab.id) }
+                            Button("Close tab", role: .destructive) { store.close(tab.id) }
+                        }
+                    }
+                }
+            }
+            if !hiddenTabs.isEmpty {
+                Button { showHidden = true } label: {
+                    Image(systemName: "eye.slash").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Show hidden tabs")
+            }
+            Spacer(minLength: 0)
+            Button { store.settingsSection = "security" } label: {
+                Image(systemName: "gearshape").frame(width: 44, height: 44)
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, 8)
+        .background(.regularMaterial)
+        .sheet(isPresented: $showHidden) {
+            NavigationStack {
+                List(hiddenTabs) { tab in
+                    HStack {
+                        Text(tab.displayTitle).lineLimit(1)
+                        Spacer()
+                        Button("Show") { store.toggleHidden(tab.id); showHidden = false }
+                    }
+                }
+                .navigationTitle("Hidden tabs")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showHidden = false } } }
+            }
         }
     }
 }
