@@ -13,6 +13,7 @@ The two generations were not safe to compile together unchanged: they declared d
 - Adaptive material toolbar styling.
 - Appearance first and Security second in Settings.
 - Per-section information affordances in Settings.
+- Compact 68-point vertical tab rail at intermediate/foldable window widths, with tab hide/restore controls.
 - The richer original functionality remains the source of truth: Spaces, Profiles, tab groups, bookmarks, Air Traffic Control, Security & Privacy Centre, permissions, passwords, downloads, reader, PDF tools, Gemini, extensions and sync.
 
 ## Shared Android/iOS data and token
