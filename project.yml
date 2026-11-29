@@ -15,6 +15,7 @@ targets:
     type: application
     platform: iOS
     info:
+      path: Hydrogen-Info.plist
       properties:
         CFBundleDisplayName: Hydrogen
         CFBundleURLTypes:
