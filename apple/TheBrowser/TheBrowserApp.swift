@@ -1,0 +1,40 @@
+import SwiftUI
+
+@main
+struct HydrogenApp: App {
+    @StateObject private var store = BrowserStore.shared
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environmentObject(store)
+                .onOpenURL { url in handle(url) }
+                .onChange(of: phase) { _, new in if new == .background { store.appBackgrounded() } } // locks private tabs and the vault
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Tab") { store.newTab() }.keyboardShortcut("t", modifiers: .command)
+                Button("New Private Tab") { store.newTab(isPrivate: true) }.keyboardShortcut("n", modifiers: [.command, .shift])
+                Button("Close Tab") { if let id = store.state.activeTabId { store.close(id) } }.keyboardShortcut("w", modifiers: .command)
+                Button("Open Location…") { store.commandBarOpen = true }.keyboardShortcut("k", modifiers: .command)
+                Button("Tab Overview") { store.captureThumbs(); store.tabSwitcherOpen = true }.keyboardShortcut("\\", modifiers: [.command, .shift])
+            }
+            CommandGroup(after: .toolbar) {
+                Button("Reader View") { store.openReader() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Security & Privacy Centre") { store.settingsSection = "security" }.keyboardShortcut("s", modifiers: [.command, .shift])
+                Button("Lock Private Tabs") { store.lockPrivate() }.keyboardShortcut("l", modifiers: [.command, .shift])
+            }
+        }
+        // Little-Arc-style lightweight windows (iPadOS 26 windowing, macOS, visionOS)
+        WindowGroup(id: "little", for: String.self) { $url in
+            if let url { LittleWindowView(url: url).environmentObject(store) }
+        }
+    }
+
+    /// hydrogen://open?url=https%3A%2F%2Fexample.com   or a plain http(s) URL handed over by the system.
+    private func handle(_ url: URL) {
+        if url.scheme == "hydrogen", let c = URLComponents(url: url, resolvingAgainstBaseURL: false), let target = c.queryItems?.first(where: { $0.name == "url" })?.value { store.openLink(target) }
+        else if ["http", "https"].contains(url.scheme) { store.openLink(url.absoluteString) }
+    }
+}

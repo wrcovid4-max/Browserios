@@ -1,0 +1,349 @@
+import SwiftUI
+import WebKit
+
+#if canImport(UIKit)
+import UIKit
+typealias PlatformImage = UIImage
+#else
+import AppKit
+typealias PlatformImage = NSImage
+#endif
+
+struct PermissionPromptInfo: Identifiable {
+    let id = UUID()
+    let origin: String
+    let kinds: [String]
+    let decide: (_ allow: Bool) -> Void
+}
+
+/// Everything a session needs from the store, passed at creation so WebKit configuration is final before the view exists.
+struct SessionContext {
+    var dataStore: WKWebsiteDataStore
+    var ruleList: WKContentRuleList?
+    var extensionController: AnyObject?   // WKWebExtensionController (iOS 18.4 / macOS 15.4+); nil in private tabs
+    var shield: ShieldSettings
+    var isPrivate: Bool
+    var seed: String
+    var captureCredentials: Bool
+    var jsBlockedHosts: Set<String> = []
+}
+
+private final class ScriptBridge: NSObject, WKScriptMessageHandler {
+    weak var session: WebSession?
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? String else { return }
+        session?.handlePageMessage(body, origin: "\(message.frameInfo.securityOrigin.protocol)://\(message.frameInfo.securityOrigin.host)", isMainFrame: message.frameInfo.isMainFrame)
+    }
+}
+
+/// One WKWebView (Apple WebKit) per tab.
+final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+    let webView: WKWebView
+    private(set) var context: SessionContext
+    private let bridge = ScriptBridge()
+    private var upgradedHosts = Set<String>()
+    private var httpAllowed = Set<String>()
+    private var lookalikeAllowed = Set<String>()
+    private var hops = 0
+    @Published var url = ""
+    @Published var title = ""
+    @Published var progress = 1.0
+    @Published var canGoBack = false
+    @Published var canGoForward = false
+
+    var onOpenInNewTab: ((String) -> Void)?
+    var onFinished: ((String, String) -> Void)?
+    var onPermission: ((PermissionPromptInfo) -> Void)?
+    var onDownload: ((WKDownload) -> Void)?
+    var onShieldEvent: ((ShieldEvent, String) -> Void)?
+    var onSecurityBlock: ((SecurityBlock) -> Void)?
+    var onCredential: ((String, String, String) -> Void)?
+    var onPageCommitted: ((String) -> Void)?
+    var onPDF: ((URL) -> Void)?
+    var interceptPDF: () -> Bool = { false }
+    private var observers: [NSKeyValueObservation] = []
+
+    init(context: SessionContext) {
+        self.context = context
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = context.dataStore            // per-Profile (or non-persistent for private tabs)
+        config.preferences.isFraudulentWebsiteWarningEnabled = true // Safe Browsing equivalent
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false // pop-up protection
+        config.defaultWebpagePreferences.allowsContentJavaScript = true
+        if let list = context.ruleList, context.shield.enabled { config.userContentController.add(list) }
+        // Page-start scripts (fingerprinting, GPC/DNT, referrer, consent banners) + the native event channel.
+        let toggles = context.shield.effective()
+        config.userContentController.add(bridge, name: "tbShield")
+        if context.shield.enabled {
+            config.userContentController.addUserScript(WKUserScript(source: ShieldScripts.pageScript(toggles, s: context.shield, seed: context.seed), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        if context.captureCredentials && !context.isPrivate {
+            config.userContentController.addUserScript(WKUserScript(source: ShieldScripts.credentialScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        #if canImport(UIKit)
+        config.allowsInlineMediaPlayback = true
+        #endif
+        #if os(iOS)
+        config.allowsPictureInPictureMediaPlayback = true
+        #endif
+        if #available(iOS 18.4, macOS 15.4, visionOS 2.4, *), let c = context.extensionController as? WKWebExtensionController {
+            config.webExtensionController = c
+        }
+        webView = WKWebView(frame: .zero, configuration: config)
+        super.init()
+        bridge.session = self
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = true
+        if #available(iOS 16.4, macOS 13.3, *) { webView.isInspectable = true }
+        observers = [
+            webView.observe(\.estimatedProgress, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.progress = w.estimatedProgress } },
+            webView.observe(\.url, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.url = w.url?.absoluteString ?? "" } },
+            webView.observe(\.title, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.title = w.title ?? "" } },
+            webView.observe(\.canGoBack, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.canGoBack = w.canGoBack } },
+            webView.observe(\.canGoForward, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.canGoForward = w.canGoForward } },
+        ]
+    }
+
+    func load(_ s: String) { loadChecked(s) }
+
+    /// Re-applies protection settings to a live page. Request rules change at once; page-start scripts run on the next load.
+    func updateContext(_ ctx: SessionContext) {
+        context = ctx
+        let ucc = webView.configuration.userContentController
+        ucc.removeAllContentRuleLists()
+        if let list = ctx.ruleList, ctx.shield.enabled { ucc.add(list) }
+        ucc.removeAllUserScripts()
+        if ctx.shield.enabled {
+            ucc.addUserScript(WKUserScript(source: ShieldScripts.pageScript(ctx.shield.effective(), s: ctx.shield, seed: ctx.seed), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        if ctx.captureCredentials && !ctx.isPrivate {
+            ucc.addUserScript(WKUserScript(source: ShieldScripts.credentialScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+    }
+    func goBack() { webView.goBack() }
+    func goForward() { webView.goForward() }
+    func reload() { webView.reload() }
+    func stop() { webView.stopLoading() }
+
+    func evaluateString(_ js: String) async -> String {
+        await withCheckedContinuation { cont in
+            webView.evaluateJavaScript(js) { result, _ in cont.resume(returning: (result as? String) ?? "") }
+        }
+    }
+
+    func find(_ text: String, forward: Bool = true) {
+        let cfg = WKFindConfiguration()
+        cfg.backwards = !forward
+        cfg.wraps = true
+        webView.find(text, configuration: cfg) { _ in }
+    }
+
+    func snapshot() async -> PlatformImage? {
+        await withCheckedContinuation { cont in
+            let cfg = WKSnapshotConfiguration(); cfg.snapshotWidth = 360
+            webView.takeSnapshot(with: cfg) { image, _ in cont.resume(returning: image) }
+        }
+    }
+
+    func printPage() {
+        #if os(macOS)
+        webView.printOperation(with: NSPrintInfo.shared).run()
+        #elseif os(iOS)
+        let c = UIPrintInteractionController.shared
+        let info = UIPrintInfo(dictionary: nil); info.jobName = title.isEmpty ? "Page" : title; info.outputType = .general
+        c.printInfo = info
+        c.printFormatter = webView.viewPrintFormatter()
+        c.present(animated: true)
+        #endif
+    }
+
+    // MARK: Security-aware navigation
+    func handlePageMessage(_ body: String, origin: String, isMainFrame: Bool) {
+        guard let sep = body.firstIndex(of: "|") else { return }
+        let type = String(body[..<sep]), rest = String(body[body.index(after: sep)...])
+        if type == "ev", let e = ShieldEvent(rawValue: rest) {
+            guard context.shield.enabled, !context.shield.siteOff.contains(webView.url?.host?.lowercased() ?? "") else { return }
+            onShieldEvent?(e, webView.url?.host ?? "")
+        } else if type == "cred", isMainFrame, !context.isPrivate, context.captureCredentials,
+                  let d = rest.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  (o["origin"] as? String) == origin {
+            onCredential?(origin, o["user"] as? String ?? "", o["pass"] as? String ?? "") // never log these
+        }
+    }
+
+    private enum Decision { case allow, rewrite(URL), stop(SecurityBlock?) }
+
+    private func decide(_ url: URL, depth: Int = 0) -> Decision {
+        guard let scheme = url.scheme?.lowercased() else { return .stop(nil) }
+        if ["about", "data", "blob"].contains(scheme) { return .allow }
+        guard ["http", "https"].contains(scheme), let host = url.host?.lowercased() else { return .stop(nil) }
+        let sh = context.shield, t = sh.effective()
+        let privacyOn = sh.enabled && !sh.siteOff.contains(host)
+        var out = url
+
+        // 1. IDN / lookalike (security: stays on even when shields are off for the site)
+        if !lookalikeAllowed.contains(host) {
+            let findings = UrlSafety.analyse(host: host)
+            if !findings.isEmpty {
+                onShieldEvent?(.lookalike, host)
+                return .stop(SecurityBlock(kind: "lookalike", url: url.absoluteString, host: host, title: "This address may be imitating another site",
+                    explanation: "The address uses characters or spelling that resemble a well-known site. Phishing pages often do this.", details: findings,
+                    proceed: { [weak self] in self?.lookalikeAllowed.insert(host); self?.webView.load(URLRequest(url: url)) }))
+            }
+        }
+        // 2. Link-wrapper bounce pages
+        if privacyOn, t.bounce, depth < 2, let dest = UrlCleaner.unwrap(url) {
+            onShieldEvent?(.bounceUnwrapped, host)
+            if case .allow = decide(dest, depth: depth + 1) { return .rewrite(dest) }
+            return decide(dest, depth: depth + 1)
+        }
+        // 3. Tracking parameters
+        if privacyOn, t.stripParams, let cleaned = UrlCleaner.clean(out) { out = cleaned; onShieldEvent?(.paramStripped, host) }
+        // 4. HTTPS-First / Strict
+        if out.scheme == "http", sh.httpsMode != "off", !httpAllowed.contains(host), !(host == "localhost" || host.hasSuffix(".local")),
+           var c = URLComponents(url: out, resolvingAgainstBaseURL: false) {
+            c.scheme = "https"
+            if let https = c.url { out = https; upgradedHosts.insert(host); onShieldEvent?(.httpsUpgrade, host) }
+        }
+        return out == url ? .allow : .rewrite(out)
+    }
+
+    /// Our own loads go through the same checks as links the user taps.
+    func loadChecked(_ s: String) {
+        guard let u = URL(string: s) else { return }
+        switch decide(u) {
+        case .allow: webView.load(URLRequest(url: u))
+        case .rewrite(let n): webView.load(URLRequest(url: n))
+        case .stop(let b): if let b { onSecurityBlock?(b) }
+        }
+    }
+
+    // MARK: WKNavigationDelegate
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        if action.shouldPerformDownload { decisionHandler(.download, preferences); return }
+        guard let url = action.request.url else { decisionHandler(.cancel, preferences); return }
+        if action.targetFrame?.isMainFrame ?? true {
+            let host = url.host?.lowercased() ?? ""
+            preferences.allowsContentJavaScript = !context.jsBlockedHosts.contains(host) // per-site JavaScript policy
+            switch decide(url) {
+            case .allow: decisionHandler(.allow, preferences)
+            case .rewrite(let n): decisionHandler(.cancel, preferences); DispatchQueue.main.async { self.webView.load(URLRequest(url: n)) }
+            case .stop(let b): decisionHandler(.cancel, preferences); if let b { DispatchQueue.main.async { self.onSecurityBlock?(b) } }
+            }
+        } else {
+            decisionHandler(["http", "https", "about", "data", "blob"].contains(url.scheme?.lowercased() ?? "") ? .allow : .cancel, preferences)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        onPageCommitted?(webView.url?.absoluteString ?? "")
+    }
+
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        hops += 1
+        if hops >= 4, let u = webView.url {
+            hops = 0
+            webView.stopLoading()
+            onShieldEvent?(.suspiciousRedirect, u.host ?? "")
+            onSecurityBlock?(SecurityBlock(kind: "redirect", url: u.absoluteString, host: u.host ?? "", title: "This page keeps redirecting you",
+                explanation: "Several automatic redirects happened in a row. Some phishing and tracking chains work this way.", details: ["Next stop: \(u.host ?? "")"],
+                proceed: { [weak self] in self?.webView.load(URLRequest(url: u)) }))
+        }
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { hops = 0 }
+
+    /// Certificate validation is never bypassed: WebKit rejects invalid certificates and we show why. There is no "proceed".
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let ns = error as NSError
+        guard ns.domain == NSURLErrorDomain, let failing = ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL, let host = failing.host?.lowercased() else { return }
+        let certCodes = [NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorServerCertificateNotYetValid]
+        if certCodes.contains(ns.code) {
+            onShieldEvent?(.certError, host)
+            let reason: String
+            switch ns.code {
+            case NSURLErrorServerCertificateHasBadDate: reason = "The certificate has expired or its dates are invalid."
+            case NSURLErrorServerCertificateNotYetValid: reason = "The certificate is not valid yet (check your device's date and time)."
+            case NSURLErrorServerCertificateHasUnknownRoot: reason = "The certificate was issued by an authority your device does not know."
+            case NSURLErrorServerCertificateUntrusted: reason = "The certificate was not issued by an authority your device trusts."
+            default: reason = "A secure connection could not be established."
+            }
+            onSecurityBlock?(SecurityBlock(kind: "cert", url: failing.absoluteString, host: host, title: "Your connection is not private",
+                explanation: "Attackers might be trying to steal your information from \(host) (for example passwords, messages or cards). TheBrowser stopped the page because its certificate can't be trusted.",
+                details: [reason, "Error \(ns.code): \(ns.localizedDescription)"], proceed: nil))
+        } else if upgradedHosts.contains(host), [NSURLErrorCannotConnectToHost, NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost].contains(ns.code) {
+            let strict = context.shield.httpsMode == "strict"
+            var c = URLComponents(url: failing, resolvingAgainstBaseURL: false); c?.scheme = "http"
+            let http = c?.url ?? failing
+            onSecurityBlock?(SecurityBlock(kind: "https_only", url: http.absoluteString, host: host, title: "This site doesn't support a secure connection",
+                explanation: strict ? "Strict HTTPS mode is on, so TheBrowser will not open this site over an unencrypted connection."
+                    : "HTTPS-First tried a secure connection and it failed. Opening the site over HTTP would let others on the network read or change what you send and receive.",
+                details: ["Tried: \(failing.absoluteString)", "Error \(ns.code)"],
+                proceed: strict ? nil : { [weak self] in self?.httpAllowed.insert(host); self?.webView.load(URLRequest(url: http)) }))
+        }
+    }
+
+    func fillCredential(user: String, pass: String) async -> Bool {
+        await evaluateString(ShieldScripts.fill(user: user, pass: pass)) == "ok"
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.response.mimeType == "application/pdf", response.isForMainFrame, interceptPDF(), let u = response.response.url { decisionHandler(.cancel); onPDF?(u); return }
+        let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
+        decisionHandler(!response.canShowMIMEType || disposition.hasPrefix("attachment") ? .download : .allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { adopt(download) }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { adopt(download) }
+    private func adopt(_ d: WKDownload) { d.delegate = self; onDownload?(d) }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if let u = webView.url?.absoluteString { onFinished?(u, webView.title ?? "") }
+    }
+
+    // MARK: WKDownloadDelegate (destination + completion are handled by DownloadCenter via the delegate hooks below)
+    var downloadDestination: ((WKDownload, String, @escaping (URL?) -> Void) -> Void)?
+    var downloadFinished: ((WKDownload, Error?, Data?) -> Void)?
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        if let d = downloadDestination { d(download, suggestedFilename, completionHandler) } else { completionHandler(nil) }
+    }
+    func downloadDidFinish(_ download: WKDownload) { downloadFinished?(download, nil, nil) }
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) { downloadFinished?(download, error, resumeData) }
+
+    // MARK: WKUIDelegate
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        // Only user-activated links open a new tab; scripted pop-ups are dropped.
+        if action.navigationType == .linkActivated, let u = action.request.url?.absoluteString { onOpenInNewTab?(u) }
+        return nil
+    }
+
+    // Camera / microphone: asked per site, remembered only if the user says so.
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let kinds: [String]
+        switch type {
+        case .camera: kinds = ["camera"]
+        case .microphone: kinds = ["microphone"]
+        default: kinds = ["camera", "microphone"]
+        }
+        let originString = "\(origin.protocol)://\(origin.host)"
+        guard let prompt = onPermission else { decisionHandler(.deny); return }
+        prompt(PermissionPromptInfo(origin: originString, kinds: kinds) { allow in decisionHandler(allow ? .grant : .deny) })
+    }
+}
+
+#if canImport(UIKit)
+struct WebViewHost: UIViewRepresentable {
+    let session: WebSession
+    func makeUIView(context: Context) -> WKWebView { session.webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+#else
+struct WebViewHost: NSViewRepresentable {
+    let session: WebSession
+    func makeNSView(context: Context) -> WKWebView { session.webView }
+    func updateNSView(_ nsView: WKWebView, context: Context) {}
+}
+#endif

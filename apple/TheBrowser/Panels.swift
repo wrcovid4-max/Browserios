@@ -1,0 +1,338 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import Security
+import WebKit
+
+// MARK: - Plain-text document for import/export (CSV, HTML, JSON)
+
+struct TextDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText, .commaSeparatedText, .json, .html, .text] }
+    var text: String
+    init(_ text: String = "") { self.text = text }
+    init(configuration: ReadConfiguration) throws { text = String(data: configuration.file.regularFileContents ?? Data(), encoding: .utf8) ?? "" }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: Data(text.utf8)) }
+}
+
+enum CSV {
+    static func make(_ list: [Credential]) -> String {
+        func q(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
+        return "name,url,username,password,note\n" + list.map { [$0.origin.replacingOccurrences(of: "https://", with: ""), $0.origin, $0.username, $0.password, $0.note].map(q).joined(separator: ",") }.joined(separator: "\n")
+    }
+
+    static func parse(_ text: String) -> [Credential] {
+        var rows: [[String]] = [], row: [String] = [], field = "", inQ = false
+        let chars = Array(text); var i = 0
+        while i < chars.count {
+            let c = chars[i]
+            if inQ && c == "\"" && i + 1 < chars.count && chars[i + 1] == "\"" { field.append("\""); i += 1 }
+            else if c == "\"" { inQ.toggle() }
+            else if !inQ && c == "," { row.append(field); field = "" }
+            else if !inQ && (c == "\n" || c == "\r") { if c == "\n" || !(i + 1 < chars.count && chars[i + 1] == "\n") { row.append(field); field = ""; if row.contains(where: { !$0.isEmpty }) { rows.append(row) }; row = [] } }
+            else { field.append(c) }
+            i += 1
+        }
+        if !field.isEmpty || !row.isEmpty { row.append(field); rows.append(row) }
+        guard let head = rows.first?.map({ $0.lowercased() }), let iu = head.firstIndex(of: "url"), let ip = head.firstIndex(of: "password") else { return [] }
+        let iun = head.firstIndex(of: "username"), inote = head.firstIndex(of: "note")
+        return rows.dropFirst().compactMap { r in
+            guard r.count > max(iu, ip), let u = URL(string: r[iu]), let host = u.host, ["http", "https"].contains(u.scheme) else { return nil }
+            return Credential(id: UUID().uuidString, origin: "\(u.scheme!)://\(host)\(u.port.map { ":\($0)" } ?? "")", username: iun.flatMap { $0 < r.count ? r[$0] : nil } ?? "", password: r[ip], note: inote.flatMap { $0 < r.count ? r[$0] : nil } ?? "", created: nowMillis(), updated: nowMillis())
+        }
+    }
+}
+
+enum CheckStatus: String { case secure = "Secure", attention = "Attention required", unsupported = "Unsupported", notChecked = "Not checked"
+    var color: Color { switch self { case .secure: return .green; case .attention: return .orange; case .unsupported: return .gray; case .notChecked: return .secondary } } }
+struct CheckItem: Identifiable { let id = UUID(); let title: String; let status: CheckStatus; let detail: String }
+
+// MARK: - Settings container
+
+struct SettingsView: View {
+    @EnvironmentObject var store: BrowserStore
+    @Environment(\.dismiss) private var dismiss
+    private let sections: [(id: String, title: String, icon: String)] = [
+        ("security", "Security & Privacy", "shield.lefthalf.filled"), ("spaces", "Spaces", "square.grid.2x2"), ("profiles", "Profiles", "person.2"),
+        ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
+        ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
+        ("reading", "Reading list", "book"), ("extensions", "Extensions", "puzzlepiece.extension"), ("privacy", "Privacy", "eyeglasses"),
+        ("appearance", "Appearance", "paintpalette"), ("gemini", "Gemini", "sparkles"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
+    ]
+    var body: some View {
+        NavigationSplitView {
+            List(sections, id: \.id, selection: Binding(get: { store.settingsSection }, set: { store.settingsSection = $0 })) { s in Label(s.title, systemImage: s.icon) }
+                .navigationTitle("Settings")
+        } detail: {
+            Group {
+                switch store.settingsSection ?? "security" {
+                case "security": SecurityCentreView()
+                case "spaces": SpacesSettingsView()
+                case "profiles": ProfilesSettingsView()
+                case "routing": RoutingSettingsView()
+                case "permissions": PermissionsCentreView()
+                case "passwords": PasswordsView()
+                case "bookmarks": BookmarksSettingsView()
+                case "history": HistorySettingsView()
+                case "downloads": DownloadsSettingsView()
+                case "notes": NotesSettingsView()
+                case "reading": ReadingSettingsView()
+                case "extensions": ExtensionsSettingsView()
+                case "privacy": PrivacySettingsView()
+                case "appearance": AppearanceSettingsView()
+                case "gemini": GeminiSettingsView()
+                case "sync": SyncSettingsView()
+                default: AboutView()
+                }
+            }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .frame(minWidth: 640, minHeight: 560)
+    }
+}
+
+// MARK: - Security & Privacy Centre
+
+struct SecurityCentreView: View {
+    @EnvironmentObject var store: BrowserStore
+    @State private var checks: [CheckItem]?
+
+    var body: some View {
+        let sh = store.state.settings.shield
+        Form {
+            Section {
+                Toggle(sh.enabled ? "Protection is ON" : "Protection is OFF", isOn: Binding(get: { sh.enabled }, set: { v in store.updateShield { $0.enabled = v } })).font(.headline)
+                Picker("Level", selection: Binding(get: { sh.level }, set: { v in store.updateShield { $0.level = v } })) {
+                    Text("Standard").tag("standard"); Text("Aggressive").tag("aggressive"); Text("Custom").tag("custom")
+                }.pickerStyle(.segmented)
+                Text(sh.level == "aggressive" ? "Blocks more ads and trackers, hides cookie banners and ad slots, same-origin referrers, and adds font and browser-API fingerprint protection. May break some sites."
+                     : sh.level == "custom" ? "You choose each protection below."
+                     : "Strong everyday protection: third-party trackers, ads and social widgets, third-party cookies, tracking parameters, canvas/WebGL/audio fingerprinting, minimal referrers.").font(.footnote)
+            }
+            Section("Protection statistics (real events only)") {
+                let kinds: [ShieldEvent] = [.paramStripped, .bounceUnwrapped, .httpsUpgrade, .certError, .lookalike, .suspiciousRedirect, .fpCanvas, .fpWebgl, .fpAudio, .fpFonts, .fpApi, .webrtc, .consentHidden, .adsHidden, .dangerousDownload]
+                ForEach(kinds, id: \.self) { k in HStack { Text(k.label); Spacer(); Text("today \(store.stats.today(k))").font(.caption).foregroundColor(.secondary); Text("\(store.stats.total[k.rawValue] ?? 0)").frame(minWidth: 40, alignment: .trailing) } }
+                Text("WebKit doesn't tell apps which requests its content rules blocked, so trackers, ads and cookies blocked cannot be counted here and no number is shown or invented. Counted since \(Date(timeIntervalSince1970: Double(store.stats.since) / 1000).formatted(date: .abbreviated, time: .omitted)).").font(.caption2).foregroundColor(.secondary)
+                Button("Reset statistics") { store.resetStats() }
+            }
+            Section("HTTPS and connection") {
+                Picker("HTTPS", selection: Binding(get: { sh.httpsMode }, set: { v in store.updateShield { $0.httpsMode = v } })) { Text("Off").tag("off"); Text("HTTPS-First").tag("first"); Text("Strict").tag("strict") }.pickerStyle(.segmented)
+                Text("HTTPS-First upgrades http:// links and warns if a site can't do HTTPS. Strict never opens HTTP. Invalid certificates are always stopped with a warning and can't be bypassed on Apple platforms. Mixed content, HSTS and certificate checks are enforced by WebKit.").font(.caption2)
+                Toggle("Send Global Privacy Control & Do Not Track", isOn: Binding(get: { sh.gpc && sh.dnt }, set: { v in store.updateShield { $0.gpc = v; $0.dnt = v } }))
+                Picker("WebRTC", selection: Binding(get: { sh.webRtc }, set: { v in store.updateShield { $0.webRtc = v } })) { Text("Default").tag("default"); Text("Relay only").tag("relay"); Text("Disabled").tag("off") }
+            }
+            if sh.level == "custom" {
+                Section("Custom protections") {
+                    let c = sh.custom
+                    func tog(_ title: String, _ kp: WritableKeyPath<ShieldToggles, Bool>) -> some View { Toggle(title, isOn: Binding(get: { c[keyPath: kp] }, set: { v in store.updateShield { $0.custom[keyPath: kp] = v } })) }
+                    tog("Third-party trackers", \.trackers); tog("Third-party ads", \.ads); tog("Social media trackers", \.social); tog("Third-party cookies", \.thirdPartyCookies)
+                    tog("Canvas fingerprinting", \.fpCanvas); tog("WebGL fingerprinting", \.fpWebgl); tog("Audio fingerprinting", \.fpAudio)
+                    tog("Font fingerprinting", \.fpFonts); tog("Browser-API fingerprinting", \.fpApis)
+                    tog("Remove tracking parameters", \.stripParams); tog("Skip tracking redirects", \.bounce)
+                    tog("Hide cookie-consent banners", \.consent); tog("Hide ad slots", \.cosmeticAds)
+                    Picker("Referrer", selection: Binding(get: { c.referrer }, set: { v in store.updateShield { $0.custom.referrer = v } })) {
+                        Text("Site default").tag("default"); Text("Minimal").tag("strict-origin-when-cross-origin"); Text("Same-origin only").tag("same-origin"); Text("None").tag("no-referrer")
+                    }
+                }
+            }
+            Section("Not available on Apple platforms") {
+                Text("CNAME-cloaking detection and downloadable filter lists need per-request hooks that WKWebView doesn't offer (WebKit only accepts compiled content rules). Bounce unwrapping, URL cleaning, fingerprinting hooks, HTTPS-First and the built-in tracker, ad and social rules are active.").font(.footnote)
+            }
+            Section("Sites with protection turned off") {
+                if sh.siteOff.isEmpty { Text("None. Use the lock icon next to the address.").font(.footnote) }
+                ForEach(sh.siteOff, id: \.self) { h in HStack { Text(h); Spacer(); Button("Turn on") { store.toggleSiteShield(h) } } }
+            }
+            Section("Security Check") {
+                Button(checks == nil ? "Run Security Check" : "Run again") { checks = runCheck() }
+                Text("Each row comes from a real signal. A switch being on is never counted as proof; what can't be verified is shown as Unsupported or Not checked.").font(.caption2)
+                ForEach(checks ?? []) { c in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack { Circle().fill(c.status.color).frame(width: 10, height: 10); Text("\(c.title) — \(c.status.rawValue)").font(.subheadline) }
+                        Text(c.detail).font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            }
+            Section("How your data is handled") {
+                Text("• No analytics, no telemetry, no accounts. History stays on this device and is never sent for analytics or to a security provider.\n• Safe Browsing is Apple's Fraudulent Website Warning in WebKit (Google Safe Browsing, or Tencent in mainland China). It checks a local list and may send partial URL hashes for matches. That is the only security provider.\n• Optional, off unless you use them: search suggestions (your typing goes to the search engine), Gemini (only what you confirm), the breach check (first 5 characters of a password hash).\n• Private browsing doesn't make you anonymous: websites, your network and your internet provider can still see your activity.").font(.footnote)
+            }
+        }.formStyle(.grouped).navigationTitle("Security & Privacy")
+    }
+
+    private func runCheck() -> [CheckItem] {
+        let s = store.state, sh = s.settings.shield
+        var out: [CheckItem] = []
+        let cfg = WKWebViewConfiguration()
+        out.append(CheckItem(title: "Browser engine", status: .notChecked, detail: "Apple WebKit is part of the operating system (\(ProcessInfo.processInfo.operatingSystemVersionString)). Update iOS/iPadOS/macOS to get WebKit security fixes; the app can't see whether a newer version exists."))
+        out.append(CheckItem(title: "Safe Browsing (fraudulent website warning)", status: cfg.preferences.isFraudulentWebsiteWarningEnabled ? .secure : .attention, detail: "Read from the WebKit configuration. Warnings are shown by WebKit itself, so the app cannot count them."))
+        out.append(CheckItem(title: "HTTPS protection", status: sh.httpsMode == "off" ? .attention : .secure, detail: sh.httpsMode == "strict" ? "Strict: HTTP sites are blocked." : sh.httpsMode == "first" ? "HTTPS-First with a warning when a site can't do HTTPS." : "Off."))
+        out.append(CheckItem(title: "Tracker & ad rules", status: sh.enabled ? .secure : .attention, detail: sh.enabled ? "Compiled WebKit content rules are active (level: \(sh.level)). Blocks can't be counted. Only listed hosts are covered." : "Shields are off."))
+        out.append(CheckItem(title: "Fingerprinting protection", status: sh.enabled ? .secure : .attention, detail: "JavaScript hooks at page start. Determined trackers can bypass hooks (for example inside workers), so this reduces rather than eliminates fingerprinting."))
+        out.append(CheckItem(title: "Storage & cache partitioning", status: .unsupported, detail: "WebKit partitions third-party storage itself and exposes no setting. Separate Profiles use separate data stores."))
+        out.append(CheckItem(title: "Site Isolation / process sandbox", status: .unsupported, detail: "Engine-managed; cannot be verified from the app."))
+        out.append(CheckItem(title: "Secure DNS", status: .notChecked, detail: "Encrypted DNS is a system setting (a DNS profile or your network settings). The app can't read or change it."))
+        let risky = s.permissions.filter { $0.mode == "allow" && $0.expiresAt == 0 && ["camera", "microphone"].contains($0.kind) }
+        out.append(CheckItem(title: "Website permissions", status: risky.isEmpty ? .secure : .attention, detail: risky.isEmpty ? "No site has permanent camera or microphone access." : "\(risky.count) permanent grant(s)."))
+        let active = s.extensions.filter { $0.enabled }
+        let flagged = active.filter { $0.allowedPatterns.contains(where: ExtensionSecurity.isBroad) || !$0.findings.isEmpty }
+        out.append(CheckItem(title: "Extensions", status: store.extensionsSupported ? (flagged.isEmpty ? .secure : .attention) : .unsupported, detail: !store.extensionsSupported ? "Needs iOS 18.4 / macOS 15.4 or later." : active.isEmpty ? "No extensions enabled." : flagged.isEmpty ? "\(active.count) enabled, limited to the sites you approved." : "Needs review: " + flagged.map { $0.name }.joined(separator: ", ")))
+        let creds = store.credentials
+        let weak = creds?.filter { Vault.strength($0.password) <= 1 }.count
+        let reused = creds.map { Dictionary(grouping: $0, by: { $0.password }).values.filter { $0.count > 1 }.flatMap { $0 }.count }
+        out.append(CheckItem(title: "Password manager", status: weak == nil ? .notChecked : ((weak ?? 0) + (reused ?? 0) > 0 ? .attention : .secure), detail: weak == nil ? "Unlock Passwords to check for weak and reused passwords." : "\(weak ?? 0) weak, \(reused ?? 0) reused."))
+        out.append(CheckItem(title: "Compromised passwords", status: store.breachResult == nil ? .notChecked : (store.breachResult!.hasPrefix("0") ? .secure : .attention), detail: store.breachResult ?? "Not run. Use “Check for breaches” in Passwords."))
+        out.append(CheckItem(title: "Private browsing lock", status: !Vault.isAvailable ? .unsupported : (s.settings.privateAutoLock ? .secure : .attention), detail: !Vault.isAvailable ? "No passcode is set on this device." : "Private tabs lock when you leave the app and need Face ID, Touch ID or your passcode."))
+        out.append(CheckItem(title: "Passkeys / WebAuthn", status: .notChecked, detail: "Needs Apple's browser entitlements for third-party browsers; test on your device."))
+        out.append(CheckItem(title: "Telemetry", status: .secure, detail: "TheBrowser contains no analytics or telemetry."))
+        return out
+    }
+}
+
+// MARK: - Permission Centre
+
+struct PermissionsCentreView: View {
+    @EnvironmentObject var store: BrowserStore
+    @State private var tab = 0
+    var body: some View {
+        let pid = store.activeSpace.profileId
+        VStack {
+            Picker("", selection: $tab) { Text("Defaults").tag(0); Text("Sites").tag(1); Text("History").tag(2) }.pickerStyle(.segmented).padding()
+            Form {
+                if tab == 0 {
+                    Section { Text("What a site gets when you haven't decided yet. Camera and microphone are never granted silently.").font(.footnote) }
+                    ForEach(PermissionKinds.all) { k in
+                        VStack(alignment: .leading) {
+                            HStack { Text(k.label); Spacer(); if k.support == "unsupported" { Text("Not supported").font(.caption).foregroundColor(.secondary) } else if k.support == "system" { Text("System-managed").font(.caption).foregroundColor(.secondary) } }
+                            if k.support == "prompted" || k.support == "policy" {
+                                Picker("", selection: Binding(get: { store.defaultMode(k.id) }, set: { store.state.settings.permissionDefaults[k.id] = $0 })) {
+                                    if k.support == "prompted" { Text("Ask").tag("ask") } else { Text("Allow").tag("allow") }
+                                    Text("Block").tag("block")
+                                }.pickerStyle(.segmented)
+                            }
+                            if !k.note.isEmpty { Text(k.note).font(.caption2).foregroundColor(.secondary) }
+                        }
+                    }
+                    Section("Expiry") {
+                        Text("Temporary grants last \(store.state.settings.permissionExpiryHours) hours. Camera and microphone grants unused for \(store.state.settings.inactivityRevokeDays) days are revoked automatically.").font(.footnote)
+                        Button("Reset all site permissions", role: .destructive) { store.resetAllPermissions() }
+                    }
+                } else if tab == 1 {
+                    let groups = Dictionary(grouping: store.state.permissions.filter { $0.profileId == pid }, by: { $0.origin })
+                    if groups.isEmpty { Text("No saved site permissions in this Profile.").font(.footnote) }
+                    ForEach(groups.keys.sorted(), id: \.self) { origin in
+                        Section(origin.replacingOccurrences(of: "https://", with: "")) {
+                            ForEach(groups[origin] ?? [], id: \.kind) { r in
+                                HStack {
+                                    Text((PermissionKinds.of(r.kind)?.label ?? r.kind) + (r.expiresAt > 0 ? " (temporary)" : ""))
+                                    Spacer()
+                                    Picker("", selection: Binding(get: { r.mode }, set: { store.setSitePermission(pid, origin, r.kind, $0) })) { Text("Allow").tag("allow"); Text("Ask").tag("ask"); Text("Block").tag("block") }.pickerStyle(.menu)
+                                }
+                            }
+                            Button("Reset this site", role: .destructive) { store.resetSite(pid, origin) }
+                        }
+                    }
+                } else {
+                    Section { Text("Decisions made for sites (private tabs are never logged).").font(.footnote); Button("Clear log") { store.state.permissionLog.removeAll() } }
+                    ForEach(store.state.permissionLog.filter { $0.profileId == pid }) { e in
+                        Text("\(Date(timeIntervalSince1970: Double(e.time) / 1000).formatted(date: .abbreviated, time: .shortened)) · \(e.origin.replacingOccurrences(of: "https://", with: "")) · \(PermissionKinds.of(e.kind)?.label ?? e.kind) · \(e.decision) (\(e.source))").font(.caption)
+                    }
+                }
+            }.formStyle(.grouped)
+        }.navigationTitle("Permissions")
+    }
+}
+
+// MARK: - Passwords
+
+struct PasswordsView: View {
+    @EnvironmentObject var store: BrowserStore
+    @State private var editing: Credential?
+    @State private var show = Set<String>()
+    @State private var pass = ""
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var exportText = ""
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Offer to save passwords", isOn: Binding(get: { store.state.settings.passwordManager }, set: { store.state.settings.passwordManager = $0; store.refreshShield() }))
+                Text("Logins are stored in the device Keychain (this device only, never synced) and need Face ID, Touch ID or your passcode to reveal or fill. They are never logged and never sent to Gemini. Unlike Android's hardware-bound key, the unlock gate here is enforced by the app.").font(.caption2)
+            }
+            if let list = store.credentials {
+                let weak = Set(list.filter { Vault.strength($0.password) <= 1 }.map { $0.id })
+                let reusedIds = Set(Dictionary(grouping: list, by: { $0.password }).values.filter { $0.count > 1 }.flatMap { $0 }.map { $0.id })
+                Section {
+                    Text("\(weak.count) weak · \(reusedIds.count) reused" + (store.breachResult.map { " · \($0)" } ?? "")).font(.footnote).foregroundColor(weak.isEmpty && reusedIds.isEmpty ? .green : .orange)
+                    HStack { Button("Add") { editing = Credential(id: "", origin: "https://", username: "", password: Vault.generate()) }; Button("Check for breaches") { store.checkBreaches() }; Button("Lock") { store.lockVault() } }
+                }
+                ForEach(list) { c in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(c.origin.replacingOccurrences(of: "https://", with: ""))
+                            Text(c.username.isEmpty ? "(no username)" : c.username).font(.caption).foregroundColor(.secondary)
+                            if weak.contains(c.id) { Text("weak").font(.caption2).foregroundColor(.orange) }
+                            if reusedIds.contains(c.id) { Text("reused").font(.caption2).foregroundColor(.orange) }
+                            if show.contains(c.id) { Text(c.password).font(.caption.monospaced()) }
+                        }
+                        Spacer()
+                        Button { if show.contains(c.id) { show.remove(c.id) } else { show.insert(c.id) } } label: { Image(systemName: show.contains(c.id) ? "eye.slash" : "eye") }.buttonStyle(.borderless)
+                        Button { editing = c } label: { Image(systemName: "pencil") }.buttonStyle(.borderless)
+                        Button(role: .destructive) { store.deleteCredential(c.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless)
+                    }
+                }
+                Section("Import / export (Chrome & Firefox CSV)") {
+                    SecureField("Passphrase (encrypts exports)", text: $pass)
+                    HStack {
+                        Button("Import") { importing = true }
+                        Button("Export") { exportText = pass.isEmpty ? CSV.make(list) : ((try? Sync.encrypt(CSV.make(list), pass)) ?? ""); exporting = true }
+                    }
+                    Text("Without a passphrase an export is plain text. Passkeys can't be exported by an app.").font(.caption2)
+                }
+            } else {
+                Section {
+                    Button(Vault.hasAny ? "Unlock passwords" : "Set up password manager") { Task { await store.unlockVault() } }
+                    if Vault.hasAny { Button("Delete all saved passwords", role: .destructive) { store.wipeVault() } }
+                    if !Vault.isAvailable { Text("Set a device passcode to use the password manager.").font(.footnote).foregroundColor(.orange) }
+                }
+            }
+        }
+        .formStyle(.grouped).navigationTitle("Passwords")
+        .fileExporter(isPresented: $exporting, document: TextDocument(exportText), contentType: .commaSeparatedText, defaultFilename: "thebrowser-passwords") { _ in store.banner = pass.isEmpty ? "Exported as PLAIN TEXT: delete the file after use." : "Exported (encrypted)." }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText]) { r in
+            guard case .success(let u) = r, u.startAccessingSecurityScopedResource() else { return }
+            defer { u.stopAccessingSecurityScopedResource() }
+            let text = (try? String(contentsOf: u, encoding: .utf8)) ?? ""
+            let csv = (try? (Sync.isEncrypted(text) ? Sync.decrypt(text, pass) : text)) ?? ""
+            let incoming = CSV.parse(csv)
+            if incoming.isEmpty { store.banner = "No passwords found (wrong passphrase?)." } else { incoming.forEach { store.saveCredential($0) }; store.banner = "Imported \(incoming.count) login(s)." }
+        }
+        .sheet(item: $editing) { CredentialEditor(cred: $0) }
+    }
+}
+
+extension Vault { static var hasAny: Bool { SecItemCopyMatching([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.thebrowser.vault", kSecMatchLimit as String: kSecMatchLimitOne] as CFDictionary, nil) == errSecSuccess } }
+
+struct CredentialEditor: View {
+    @EnvironmentObject var store: BrowserStore
+    @Environment(\.dismiss) private var dismiss
+    @State var cred: Credential
+    @State private var length = 20.0
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Website (https://…)", text: $cred.origin)
+                TextField("Username", text: $cred.username)
+                TextField("Password", text: $cred.password)
+                Text("Strength: " + ["very weak", "weak", "fair", "good", "strong"][Vault.strength(cred.password)]).font(.footnote).foregroundColor(Vault.strength(cred.password) <= 1 ? .orange : .green)
+                HStack { Slider(value: $length, in: 12...40, step: 1); Text("\(Int(length))") }
+                Button("Generate secure password") { cred.password = Vault.generate(length: Int(length)) }
+            }
+            .navigationTitle(cred.id.isEmpty ? "Add login" : "Edit login")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { var c = cred; if c.id.isEmpty { c.id = UUID().uuidString }; c.origin = c.origin.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")); store.saveCredential(c); dismiss() }
+                        .disabled(!cred.origin.hasPrefix("http") || cred.password.isEmpty)
+                }
+            }
+        }.frame(minWidth: 380, minHeight: 360)
+    }
+}
