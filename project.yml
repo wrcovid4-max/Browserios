@@ -44,5 +44,3 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Websites can ask to use the microphone. You are asked each time."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Websites can ask for your location. You are asked each time."
         INFOPLIST_KEY_NSFaceIDUsageDescription: "Unlock private tabs and saved passwords."
-        INFOPLIST_KEY_CFBundleURLTypes: [{CFBundleURLName: com.thebrowser.app, CFBundleURLSchemes: [hydrogen]}]
-        CODE_SIGN_ENTITLEMENTS: apple/TheBrowser/TheBrowser.entitlements
