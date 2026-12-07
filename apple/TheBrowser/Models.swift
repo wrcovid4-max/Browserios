@@ -161,6 +161,8 @@ struct Settings: Codable, Hashable {
     var permissionDefaults: [String: String] = [:]
     var permissionExpiryHours = 24
     var inactivityRevokeDays = 90
+    var searchToPage = true   // a well-known site name (e.g. "youtube") opens that site directly
+    var funFacts = true       // "Did you know?" on the loading screen
 
     init() {}
     init(from d: Decoder) throws {
@@ -188,11 +190,13 @@ struct Settings: Codable, Hashable {
         permissionDefaults = try c.decodeIfPresent([String: String].self, forKey: .permissionDefaults) ?? [:]
         permissionExpiryHours = try c.decodeIfPresent(Int.self, forKey: .permissionExpiryHours) ?? def.permissionExpiryHours
         inactivityRevokeDays = try c.decodeIfPresent(Int.self, forKey: .inactivityRevokeDays) ?? def.inactivityRevokeDays
+        searchToPage = try c.decodeIfPresent(Bool.self, forKey: .searchToPage) ?? true
+        funFacts = try c.decodeIfPresent(Bool.self, forKey: .funFacts) ?? true
     }
     enum Keys: String, CodingKey {
         case searchEngine, geminiModel, translateTarget, sidebarCompact, trackingProtection, searchSuggestions
         case littleWindowForExternal, preferOnDeviceAI, readerFontPx, readerTheme, readerLineHeight, readerMarginPx
-        case shield, netSpeed, theme, openPdfInViewer, privateAutoLock, passwordManager, neverSavePasswords, permissionDefaults, permissionExpiryHours, inactivityRevokeDays
+        case shield, netSpeed, theme, openPdfInViewer, privateAutoLock, passwordManager, neverSavePasswords, permissionDefaults, permissionExpiryHours, inactivityRevokeDays, searchToPage, funFacts
     }
 }
 

@@ -1,0 +1,46 @@
+import Foundation
+
+/// Short, true facts for the loading screen. Plain and checkable; no statistics that change.
+enum FunFacts {
+    private static let facts = [
+        "The first website went live at CERN in 1991, and a copy of it is still online.",
+        "The first web browser, WorldWideWeb, was written by Tim Berners-Lee in 1990.",
+        "Ray Tomlinson chose the @ symbol for email addresses in 1971.",
+        "The padlock in a browser means the connection is encrypted. It does not mean the site is trustworthy.",
+        "Cookies were invented in 1994 by Lou Montulli at Netscape.",
+        "Google's name comes from \"googol\", the number 1 followed by 100 zeros.",
+        "The first YouTube video, \"Me at the zoo\", was uploaded on 23 April 2005.",
+        "Wi-Fi doesn't stand for anything. It is just a brand name.",
+        "The QWERTY keyboard layout dates from the 1870s and was made for typewriters.",
+        "The first computer mouse, built in 1964, was made of wood.",
+        "The first webcam watched a coffee pot at Cambridge University so researchers knew when it was full.",
+        "Private browsing hides your history from this device, not your activity from websites, your network or your internet provider.",
+        "A passkey replaces a password with a cryptographic key that stays on your device.",
+        "Apple was founded on 1 April 1976, and its first logo showed Isaac Newton under a tree.",
+        "The first iPhone was released in 2007.",
+        "Toy Story, in 1995, was the first feature film made entirely with computer animation.",
+        "The first text message, \"Merry Christmas\", was sent on 3 December 1992.",
+        "Google Chrome was first released in 2008.",
+        "The first computer \"bug\" was a real moth, found in a Harvard Mark II relay in 1947.",
+        "\"Emoji\" is Japanese for \"picture character\".",
+        "The word \"robot\" comes from a Czech word for forced labour, from a play written in 1920.",
+        "K2, on Pakistan's border with China, is the second-highest mountain on Earth.",
+        "Octopuses have three hearts.",
+        "A day on Venus is longer than its year.",
+        "Botanically, bananas are berries, but strawberries are not.",
+        "Honey found in ancient Egyptian tombs was still edible.",
+        "Sharks have been around for longer than trees.",
+        "Light from the Sun takes about 8 minutes to reach Earth.",
+        "A group of flamingos is called a flamboyance.",
+        "The Eiffel Tower can grow up to about 15 cm taller in hot weather.",
+        "Dolphins sleep with one half of their brain at a time.",
+        "Lightning is hotter than the surface of the Sun.",
+        "Sound travels about four times faster in water than in air.",
+        "The Anglo-Zanzibar War of 1896 lasted under an hour, the shortest war on record.",
+        "There are more possible games of chess than atoms in the observable universe.",
+        "Water can boil and freeze at the same time at its triple point.",
+        "The 404 error means the server couldn't find the page you asked for.",
+        "The first thing sold over the web is often said to be a Sting CD in 1994.",
+    ]
+    static func random() -> String { facts.randomElement() ?? facts[0] }
+}

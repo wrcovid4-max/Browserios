@@ -1,0 +1,107 @@
+import Foundation
+import SwiftUI
+
+/// Rule-based tab topics: work offline and send nothing anywhere. Same word lists as Hydrogen on Android.
+struct TopicProposal: Identifiable {
+    let id = UUID()
+    var name: String
+    var tabIds: [String]
+}
+
+enum TabTopics {
+    private static let topics: [(String, [String])] = [
+        ("Travel", ["booking.", "airbnb", "expedia", "tripadvisor", "skyscanner", "kayak", "agoda", "flight", "hotel", "airline", "visa", "itinerary", "travel", "trip", "tourism", "resort", "hostel"]),
+        ("Shopping", ["amazon", "daraz", "ebay", "aliexpress", "olx", "shop", "cart", "checkout", "store", "deal", "price", "buy"]),
+        ("Video & Music", ["youtube", "netflix", "spotify", "twitch", "soundcloud", "vimeo", "video", "music", "podcast", "playlist"]),
+        ("News", ["news", "dawn.", "bbc", "cnn", "reuters", "tribune", "geo.tv", "aljazeera", "nytimes", "theguardian"]),
+        ("Social", ["facebook", "instagram", "twitter", "x.com", "reddit", "linkedin", "tiktok", "whatsapp", "snapchat", "discord", "telegram"]),
+        ("Work", ["docs.google", "drive.google", "notion", "slack", "github", "gitlab", "atlassian", "office.com", "sheets", "trello", "asana", "zoom"]),
+        ("Study", ["wikipedia", "khanacademy", "coursera", "udemy", "edx", "savemyexams", "cambridge", "tutorial", "course", "lesson", "revision", "past paper"]),
+        ("Tech", ["macrumors", "9to5mac", "appleinsider", "theverge", "techcrunch", "android", "iphone", "ios ", "gadget"]),
+        ("Money", ["hbl.", "bank", "paypal", "easypaisa", "jazzcash", "wise.com", "invest", "stock", "crypto"]),
+        ("Food", ["foodpanda", "kfc", "mcdonald", "recipe", "restaurant", "menu", "pizza", "burger"]),
+    ]
+
+    /// Groups tabs by the topic whose words they match most. Only topics with 2 or more tabs are returned.
+    static func byRules(_ tabs: [BrowserTab]) -> [TopicProposal] {
+        var order: [String] = []
+        var buckets: [String: [String]] = [:]
+        for t in tabs {
+            let text = ((AirTrafficControl.host(of: t.url) ?? "") + " " + t.displayTitle + " " + t.url).lowercased()
+            var best: (String, Int)? = nil
+            for (name, words) in topics {
+                let n = words.filter { text.contains($0) }.count
+                if n > 0, n > (best?.1 ?? 0) { best = (name, n) }
+            }
+            if let b = best { if buckets[b.0] == nil { order.append(b.0) }; buckets[b.0, default: []].append(t.id) }
+        }
+        return order.compactMap { name in (buckets[name]?.count ?? 0) >= 2 ? TopicProposal(name: name, tabIds: buckets[name]!) : nil }
+    }
+}
+
+/// Review the proposed groups, rename them, then apply. Nothing changes until Apply.
+struct OrganizeTabsView: View {
+    @EnvironmentObject var store: BrowserStore
+    @Environment(\.dismiss) private var dismiss
+    @State var proposals: [TopicProposal]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if proposals.isEmpty {
+                    Text("No topics found. Open a few more tabs on the same subject and try again.")
+                } else {
+                    ForEach($proposals) { $p in
+                        Section {
+                            TextField("Group name", text: $p.name)
+                            ForEach(p.tabIds, id: \.self) { id in
+                                if let t = store.tab(id) { Text("• " + t.displayTitle).font(.caption).lineLimit(1) }
+                            }
+                        } header: { Text("\(p.tabIds.count) tabs") }
+                    }
+                }
+                Section { Text("Simple word rules on this device group your tabs. Nothing is sent anywhere.").font(.caption) }
+            }
+            .navigationTitle("Organize tabs by topic")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Apply") { store.applyTopics(proposals); dismiss() }.disabled(proposals.isEmpty) }
+            }
+        }
+    }
+}
+
+/// The "Did you know?" loading screen shown while a page from the start page begins to load.
+struct LoadingCoverView: View {
+    @EnvironmentObject var store: BrowserStore
+    @ObservedObject var session: WebSession
+    let tabId: String
+    @State private var fact = FunFacts.random()
+    @State private var pulse = false
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.background)
+            VStack(spacing: 18) {
+                Image("HydrogenMark").resizable().scaledToFit().frame(width: 56, height: 56).opacity(pulse ? 1 : 0.45)
+                if store.state.settings.funFacts {
+                    VStack(spacing: 4) {
+                        Text("Did you know?").font(.subheadline.bold()).foregroundColor(.accentColor)
+                        Text(fact).font(.callout).multilineTextAlignment(.center).foregroundColor(.secondary)
+                    }.padding(.horizontal, 32)
+                }
+            }
+        }
+        .transition(.opacity)
+        .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { pulse = true } }
+        .onChange(of: session.progress) { p in if p >= 0.45 { lift() } }
+        .task { try? await Task.sleep(nanoseconds: 6_000_000_000); lift() } // safety net
+    }
+
+    private func lift() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            withAnimation(.easeOut(duration: 0.3)) { if store.coverTabId == tabId { store.coverTabId = nil } }
+        }
+    }
+}

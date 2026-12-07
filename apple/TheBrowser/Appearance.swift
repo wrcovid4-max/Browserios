@@ -47,6 +47,10 @@ struct AppearanceSettingsView: View {
     var body: some View {
         let t = store.state.settings.theme
         Form {
+            Section("Loading and search") {
+                Toggle("Show fun facts while loading", isOn: $store.state.settings.funFacts)
+                Toggle("Open well-known sites directly (type \"youtube\")", isOn: $store.state.settings.searchToPage)
+            }
             Section("Background") {
                 Picker("Style", selection: $store.state.settings.theme.mode) { Text("Default").tag("default"); Text("Colour").tag("color"); Text("Gradient").tag("gradient"); Text("Picture").tag("image") }.pickerStyle(.segmented)
                 if t.mode == "color" { swatches(ThemePresets.colours, selected: t.colorArgb) { store.state.settings.theme.colorArgb = $0 } }

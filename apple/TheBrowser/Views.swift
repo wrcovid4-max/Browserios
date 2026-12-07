@@ -309,6 +309,7 @@ struct DetailView: View {
             } else if let tab = store.activeTab, tab.isPrivate, store.privateLocked { PrivateLockView() }
             else { StartView() }
         }
+        .sheet(isPresented: Binding(get: { store.organizeProposals != nil }, set: { if !$0 { store.organizeProposals = nil } })) { OrganizeTabsView(proposals: store.organizeProposals ?? []).environmentObject(store) }
         .fileImporter(isPresented: $pdfPicking, allowedContentTypes: [.pdf]) { r in if case .success(let u) = r { store.openPDFFile(u) } }
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
@@ -331,6 +332,8 @@ struct DetailView: View {
                     Button("Print") { store.activeSession?.printPage() }
                     Button("Open in Little window") { if let u = store.activeTab?.url, !u.isEmpty { openWindow(id: "little", value: u) } }
                     Button("Open in split view") { store.state.splitTabId = store.state.activeTabId }
+                    Button("View archived copy") { if let u = store.activeTab?.url, u.hasPrefix("http") { store.navigate("https://web.archive.org/web/" + u, inNewTab: true) } }
+                    Button("Organize tabs by topic") { store.organizeTabsByTopic() }
                     if store.state.tabs.contains(where: { $0.isPrivate }) { Button("Lock private tabs") { store.lockPrivate() } }
                     Button("Security & Privacy Centre") { store.settingsSection = "security" }
                 } label: { Image(systemName: "ellipsis.circle") }
@@ -347,6 +350,7 @@ struct WebDetail: View {
     var body: some View {
         let session = store.session(for: tab)
         ProgressWrapper(session: session) { WebViewHost(session: session) }.id(tab.id + tab.spaceId)
+            .overlay { if store.coverTabId == tab.id { LoadingCoverView(session: session, tabId: tab.id) } }
     }
 }
 
@@ -386,7 +390,7 @@ struct AddressPill: View {
             }
             Button { store.commandBarOpen = true } label: {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(store.activeTab.flatMap { $0.url.isEmpty ? nil : $0.url } ?? "Search or enter address")
+                    Text(store.activeTab.flatMap { $0.url.isEmpty ? nil : $0.url } ?? "Search")
                         .fixedSize(horizontal: true, vertical: false)
                 }
                 .frame(minWidth: 180, maxWidth: 420, alignment: .leading)
@@ -403,7 +407,7 @@ struct StartView: View {
             Image("HydrogenMark").resizable().scaledToFit().frame(width: 84, height: 84)
             Text("Hydrogen").font(.largeTitle).bold()
             Text("\(store.activeSpace.emoji) \(store.activeSpace.name)").font(.headline).foregroundColor(Color(argb: store.activeSpace.colorArgb))
-            Button { store.commandBarOpen = true } label: { Label("Search or enter address", systemImage: "magnifyingglass").padding().frame(maxWidth: 420).glassCapsule() }.buttonStyle(.plain)
+            Button { store.commandBarOpen = true } label: { Label("Search", systemImage: "magnifyingglass").padding().frame(maxWidth: 420).glassCapsule() }.buttonStyle(.plain)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -644,3 +648,4 @@ struct LittleWindowView: View {
         }.onAppear { session.load(url) }
     }
 }
+

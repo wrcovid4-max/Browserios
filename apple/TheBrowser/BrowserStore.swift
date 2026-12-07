@@ -29,6 +29,8 @@ final class BrowserStore: ObservableObject {
 
     // UI flags
     @Published var commandBarOpen = false
+    @Published var coverTabId: String? = nil              // loading screen shown over this tab
+    @Published var organizeProposals: [TopicProposal]? = nil // "Organize tabs by topic" review sheet
     @Published var geminiOpen = false
     @Published var settingsSection: String?     // non-nil = settings sheet open on that section
     @Published var siteInfoOpen = false
@@ -139,7 +141,7 @@ final class BrowserStore: ObservableObject {
 
     var activeSpace: Space { state.spaces.first { $0.id == state.activeSpaceId } ?? state.spaces[0] }
     var activeTab: BrowserTab? { state.tabs.first { $0.id == state.activeTabId } }
-    private func tab(_ id: String) -> BrowserTab? { state.tabs.first { $0.id == id } }
+    func tab(_ id: String) -> BrowserTab? { state.tabs.first { $0.id == id } }
 
     // MARK: engine sessions
     /// Per-Profile persistent data stores (iOS 17 / macOS 14+); private tabs share one non-persistent store that is dropped when the last private tab closes.
@@ -305,6 +307,22 @@ final class BrowserStore: ObservableObject {
         let g = TabGroup(id: UUID().uuidString, spaceId: activeSpace.id, name: name.isEmpty ? "Group" : name, colorArgb: 0xFF0984E3)
         state.groups.append(g); update(tabId) { $0.groupId = g.id; $0.pinned = false }
     }
+    // MARK: organize tabs by topic
+    func organizeTabsByTopic() {
+        let c = state.tabs.filter { $0.spaceId == state.activeSpaceId && !$0.isPrivate && ($0.isHidden ?? false) == false && $0.groupId == nil && $0.url.hasPrefix("http") }
+        guard c.count >= 3 else { return }
+        organizeProposals = TabTopics.byRules(c)
+    }
+    func applyTopics(_ proposals: [TopicProposal]) {
+        let colours: [Int64] = [0xFF4285F4, 0xFF34A853, 0xFFFBBC05, 0xFFEA4335, 0xFF9C27B0, 0xFF00ACC1, 0xFFFF7043, 0xFF7CB342]
+        for (i, p) in proposals.enumerated() where p.tabIds.count >= 2 {
+            let g = TabGroup(id: UUID().uuidString, spaceId: state.activeSpaceId, name: p.name.isEmpty ? "Group" : p.name, colorArgb: colours[i % colours.count])
+            state.groups.append(g)
+            for id in p.tabIds { update(id) { $0.groupId = g.id } }
+        }
+        organizeProposals = nil
+    }
+
     func toggleGroup(_ id: String) { if let i = state.groups.firstIndex(where: { $0.id == id }) { state.groups[i].collapsed.toggle() } }
 
     /// Isolated Profile = its own persistent WKWebsiteDataStore (iOS 17 / macOS 14+): cookies, storage and logins never mix.
@@ -325,8 +343,9 @@ final class BrowserStore: ObservableObject {
 
     // MARK: navigation + Air Traffic Control
     func navigate(_ input: String, inNewTab: Bool = false) {
-        let url = UrlResolver.resolve(input, engine: state.settings.searchEngine)
+        let url = (state.settings.searchToPage ? KnownSites.destination(input) : nil) ?? UrlResolver.resolve(input, engine: state.settings.searchEngine)
         guard !url.isEmpty else { return }
+        if activeTab?.url.isEmpty == true, let id = activeTab?.id { coverTabId = id } // Home -> page: show the loading screen
         if inNewTab || activeTab == nil || activeTab?.url.isEmpty == true { openLink(url, reuse: activeTab.flatMap { $0.url.isEmpty ? $0.id : nil }) }
         else if let t = activeTab { update(t.id) { $0.url = url; $0.title = "" }; sessions[t.id]?.load(url) }
     }
