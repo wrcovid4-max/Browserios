@@ -83,6 +83,7 @@ final class BrowserStore: ObservableObject {
         if let d = try? Data(contentsOf: Self.stateURL), let s = try? JSONDecoder().decode(BrowserState.self, from: d) { state = s } else { state = BrowserState() }
         if let d = try? Data(contentsOf: Self.statsURL), let s = try? JSONDecoder().decode(ProtectionStats.self, from: d) { stats = s }
         downloads.onRisky = { [weak self] in self?.record(.dangerousDownload) }
+        if !state.settings.googleDefaultApplied { state.settings.searchEngine = "google"; state.settings.googleDefaultApplied = true }
         maintainPermissions()
         netSpeed.apply(state.settings.netSpeed)
         loadBackgroundImage()
