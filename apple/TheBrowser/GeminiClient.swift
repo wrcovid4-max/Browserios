@@ -21,7 +21,9 @@ final class GeminiClient {
 
     /// Fixed by the developer, not chosen by users.
     static let builtInModel = "gemini-3.7-flash"
-    static let credit = "AI experience by Gemini (\(builtInModel)) by Google Inc."
+    /// Name shown to users; the real API model id stays `builtInModel`.
+    static let modelDisplayName = "Gemini Hydrogen"
+    static let credit = "AI experience by Gemini (\(modelDisplayName)) by Google Inc."
 
     private func request(_ path: String, method: String) throws -> URLRequest {
         // Injected at build time (Info.plist ← GEMINI_API_KEY build setting). Users cannot enter their own.
