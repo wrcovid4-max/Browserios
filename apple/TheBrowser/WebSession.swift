@@ -26,6 +26,7 @@ struct SessionContext {
     var seed: String
     var captureCredentials: Bool
     var jsBlockedHosts: Set<String> = []
+    var blockAiOverviews = false
 }
 
 private final class ScriptBridge: NSObject, WKScriptMessageHandler {
@@ -223,6 +224,19 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         }
     }
 
+    /// Google's "Web" view (udm=14) leaves out AI Overviews. A Google search with no view chosen is sent there;
+    /// Images, News and the other tabs set their own view and are left alone. nil = nothing to change.
+    static func googleWithoutAiOverview(_ url: URL) -> URL? {
+        guard let host = url.host?.lowercased(), url.path == "/search",
+              host.range(of: #"^(www\.)?google\.[a-z.]{2,}$"#, options: .regularExpression) != nil,
+              var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let items = c.queryItems ?? []
+        if items.contains(where: { $0.name == "udm" || $0.name == "tbm" }) { return nil }
+        guard let q = items.first(where: { $0.name == "q" })?.value, !q.isEmpty else { return nil }
+        c.queryItems = items + [URLQueryItem(name: "udm", value: "14")]
+        return c.url
+    }
+
     // MARK: WKNavigationDelegate
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
         if action.shouldPerformDownload { decisionHandler(.download, preferences); return }
@@ -230,6 +244,9 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         if action.targetFrame?.isMainFrame ?? true {
             let host = url.host?.lowercased() ?? ""
             preferences.allowsContentJavaScript = !context.jsBlockedHosts.contains(host) // per-site JavaScript policy
+            if context.blockAiOverviews, let plain = Self.googleWithoutAiOverview(url) {
+                decisionHandler(.cancel, preferences); DispatchQueue.main.async { self.webView.load(URLRequest(url: plain)) }; return
+            }
             switch decide(url) {
             case .allow: decisionHandler(.allow, preferences)
             case .rewrite(let n): decisionHandler(.cancel, preferences); DispatchQueue.main.async { self.webView.load(URLRequest(url: n)) }

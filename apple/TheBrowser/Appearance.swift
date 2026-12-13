@@ -50,6 +50,7 @@ struct AppearanceSettingsView: View {
             Section("Loading and search") {
                 Toggle("Show fun facts while loading", isOn: $store.state.settings.funFacts)
                 Toggle("Open well-known sites directly (type \"youtube\")", isOn: $store.state.settings.searchToPage)
+                Toggle("Block Google AI Overviews", isOn: $store.state.settings.blockAiOverviews)
             }
             Section("Background") {
                 Picker("Style", selection: $store.state.settings.theme.mode) { Text("Default").tag("default"); Text("Colour").tag("color"); Text("Gradient").tag("gradient"); Text("Picture").tag("image") }.pickerStyle(.segmented)

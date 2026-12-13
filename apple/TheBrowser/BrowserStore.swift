@@ -174,7 +174,7 @@ final class BrowserStore: ObservableObject {
         let jsBlocked = Set(t.isPrivate ? [] : state.permissions.filter { $0.profileId == pid && $0.kind == "javascript" && $0.mode == "block" }.compactMap { URL(string: $0.origin)?.host })
         return SessionContext(dataStore: dataStore(for: t), ruleList: ruleList, extensionController: t.isPrivate ? nil : extensionController,
                               shield: eff, isPrivate: t.isPrivate, seed: shieldSeed + (t.isPrivate ? "private" : ""),
-                              captureCredentials: state.settings.passwordManager && !t.isPrivate, jsBlockedHosts: jsBlocked)
+                              captureCredentials: state.settings.passwordManager && !t.isPrivate, jsBlockedHosts: jsBlocked, blockAiOverviews: state.settings.blockAiOverviews)
     }
 
     func refreshShield() {
@@ -344,7 +344,8 @@ final class BrowserStore: ObservableObject {
 
     // MARK: navigation + Air Traffic Control
     func navigate(_ input: String, inNewTab: Bool = false) {
-        let url = (state.settings.searchToPage ? KnownSites.destination(input) : nil) ?? UrlResolver.resolve(input, engine: state.settings.searchEngine)
+        var url = (state.settings.searchToPage ? KnownSites.destination(input) : nil) ?? UrlResolver.resolve(input, engine: state.settings.searchEngine)
+        if state.settings.blockAiOverviews, let u = URL(string: url), let plain = WebSession.googleWithoutAiOverview(u) { url = plain.absoluteString }
         guard !url.isEmpty else { return }
         if activeTab?.url.isEmpty == true, let id = activeTab?.id { coverTabId = id } // Home -> page: show the loading screen
         if inNewTab || activeTab == nil || activeTab?.url.isEmpty == true { openLink(url, reuse: activeTab.flatMap { $0.url.isEmpty ? $0.id : nil }) }

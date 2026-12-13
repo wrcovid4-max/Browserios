@@ -139,6 +139,7 @@ struct ChatMessage: Codable, Identifiable, Hashable {
 /// Resilient decoding: a missing key falls back to its default, so older saved state still loads.
 struct Settings: Codable, Hashable {
     var searchEngine = "google"
+    var blockAiOverviews = false // Google search: results open in the plain Web view, without AI Overviews
     var googleDefaultApplied = false // one-time: moves an older install to Google as the default, like Hydrogen on Android
     // Latest Flash model per Google's Gemini API docs (checked 14 Nov 2026).
     var geminiModel = "gemini-3.8-flash"
@@ -171,6 +172,7 @@ struct Settings: Codable, Hashable {
         let def = Settings()
         searchEngine = try c.decodeIfPresent(String.self, forKey: .searchEngine) ?? def.searchEngine
         googleDefaultApplied = try c.decodeIfPresent(Bool.self, forKey: .googleDefaultApplied) ?? false
+        blockAiOverviews = try c.decodeIfPresent(Bool.self, forKey: .blockAiOverviews) ?? false
         geminiModel = try c.decodeIfPresent(String.self, forKey: .geminiModel) ?? def.geminiModel
         translateTarget = try c.decodeIfPresent(String.self, forKey: .translateTarget) ?? def.translateTarget
         sidebarCompact = try c.decodeIfPresent(Bool.self, forKey: .sidebarCompact) ?? def.sidebarCompact
@@ -196,7 +198,7 @@ struct Settings: Codable, Hashable {
         funFacts = try c.decodeIfPresent(Bool.self, forKey: .funFacts) ?? true
     }
     enum Keys: String, CodingKey {
-        case searchEngine, googleDefaultApplied, geminiModel, translateTarget, sidebarCompact, trackingProtection, searchSuggestions
+        case searchEngine, googleDefaultApplied, blockAiOverviews, geminiModel, translateTarget, sidebarCompact, trackingProtection, searchSuggestions
         case littleWindowForExternal, preferOnDeviceAI, readerFontPx, readerTheme, readerLineHeight, readerMarginPx
         case shield, netSpeed, theme, openPdfInViewer, privateAutoLock, passwordManager, neverSavePasswords, permissionDefaults, permissionExpiryHours, inactivityRevokeDays, searchToPage, funFacts
     }
