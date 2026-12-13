@@ -20,8 +20,11 @@ final class GeminiClient {
     }
 
     private func request(_ path: String, method: String) throws -> URLRequest {
-        guard let key = Keychain.get("gemini_api_key"), !key.isEmpty else {
-            throw GeminiError(message: "No Gemini API key set. Add yours in Settings → Gemini.")
+        // Injected at build time (Info.plist ← GEMINI_API_KEY build setting). Users cannot enter their own.
+        let raw = (Bundle.main.object(forInfoDictionaryKey: "GEMINI_API_KEY") as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = raw.hasPrefix("$(") ? "" : raw
+        guard !key.isEmpty else {
+            throw GeminiError(message: "Gemini is not configured in this build.")
         }
         var r = URLRequest(url: URL(string: Self.base + path)!)
         r.httpMethod = method

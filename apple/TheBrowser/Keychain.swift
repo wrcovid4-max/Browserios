@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Gemini key storage. The key lives only in the user's Keychain, never in source or the app bundle.
+/// Generic Keychain helper for on-device secrets. (The Gemini key is injected at build time, not stored here.)
 enum Keychain {
     private static let service = "com.thebrowser.secrets"
 

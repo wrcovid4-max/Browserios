@@ -247,14 +247,10 @@ struct PrivacySettingsView: View {
 
 struct GeminiSettingsView: View {
     @EnvironmentObject var store: BrowserStore
-    @State private var key = ""
-    @State private var hasKey = Keychain.get("gemini_api_key") != nil
     @State private var models: [String] = []
     var body: some View {
         Form {
-            Section { Text("Your key is stored in the Keychain on this device. It is never part of the app or its source.").font(.footnote)
-                SecureField(hasKey ? "API key saved: paste to replace" : "Gemini API key", text: $key)
-                HStack { Button("Save key") { Keychain.set(key.trimmingCharacters(in: .whitespaces), for: "gemini_api_key"); key = ""; hasKey = true }.disabled(key.isEmpty); Button("Remove key", role: .destructive) { Keychain.remove("gemini_api_key"); hasKey = false }.disabled(!hasKey) } }
+            Section { Text("Hydrogen's Gemini AI is already set up. There is no key to enter.").font(.footnote) }
             Section("Model") {
                 TextField("Model", text: $store.state.settings.geminiModel)
                 Text("Default: gemini-3.8-flash (latest Flash per Google's docs).").font(.caption2)
