@@ -56,7 +56,7 @@ struct SettingsView: View {
         ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
         ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
         ("reading", "Reading list", "book"), ("extensions", "Extensions", "puzzlepiece.extension"), ("privacy", "Privacy", "eyeglasses"),
-        ("gemini", "Gemini", "sparkles"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
+        ("gemini", "Hydrogen AI", "sparkles"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
     ]
     var body: some View {
         NavigationSplitView {

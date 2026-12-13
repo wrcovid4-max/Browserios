@@ -578,7 +578,7 @@ struct CommandBarView: View {
             out.append(Item(label: b.title, sub: "Bookmark") { store.navigate(b.url); dismiss() })
         }
         if l.isEmpty || "private".contains(l) { out.append(Item(label: "New private tab", sub: "🕶") { store.newTab(openCommandBar: false, isPrivate: true); store.commandBarOpen = true }) }
-        if l.isEmpty || "gemini".contains(l) { out.append(Item(label: "Open Gemini", sub: "✦") { store.geminiOpen = true; dismiss() }) }
+        if l.isEmpty || ("gemini".contains(l) || "hydrogen ai".contains(l)) { out.append(Item(label: "Open Hydrogen AI", sub: "✦") { store.geminiOpen = true; dismiss() }) }
         if l.isEmpty || "security".contains(l) { out.append(Item(label: "Security & Privacy Centre", sub: "") { store.settingsSection = "security"; dismiss() }) }
         return out
     }

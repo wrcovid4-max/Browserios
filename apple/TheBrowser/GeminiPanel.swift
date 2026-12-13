@@ -10,7 +10,7 @@ struct GeminiPanel: View {
         let privateTab = store.activeTab?.isPrivate == true
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("✦ Gemini").font(.headline).foregroundColor(.accentColor)
+                Text("✦ Hydrogen AI").font(.headline).foregroundColor(.accentColor)
                 Spacer()
                 Button { store.newConversation() } label: { Image(systemName: "plus") }
                 Button { store.messages = []; store.geminiError = nil } label: { Image(systemName: "trash") }.disabled(store.messages.isEmpty)

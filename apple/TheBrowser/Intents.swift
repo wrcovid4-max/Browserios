@@ -78,7 +78,7 @@ struct OpenBookmarkIntent: AppIntent {
 }
 
 struct AskGeminiIntent: AppIntent {
-    static var title: LocalizedStringResource = "Ask Gemini"
+    static var title: LocalizedStringResource = "Ask Hydrogen"
     static var description = IntentDescription("Ask Gemini a question. No page content is attached.")
     static var openAppWhenRun = true
     @Parameter(title: "Question") var question: String
@@ -103,7 +103,7 @@ struct HydrogenShortcuts: AppShortcutsProvider {
         AppShortcut(intent: NewTabIntent(), phrases: ["New tab in \(.applicationName)", "Open \(.applicationName)"], shortTitle: "New Tab", systemImageName: "plus.square")
         AppShortcut(intent: SearchIntent(), phrases: ["Search with \(.applicationName)", "Search the web in \(.applicationName)"], shortTitle: "Search", systemImageName: "magnifyingglass")
         AppShortcut(intent: SwitchSpaceIntent(), phrases: ["Switch Space in \(.applicationName)"], shortTitle: "Switch Space", systemImageName: "square.grid.2x2")
-        AppShortcut(intent: AskGeminiIntent(), phrases: ["Ask Gemini in \(.applicationName)"], shortTitle: "Ask Gemini", systemImageName: "sparkles")
+        AppShortcut(intent: AskGeminiIntent(), phrases: ["Ask Hydrogen in \(.applicationName)"], shortTitle: "Ask Hydrogen", systemImageName: "sparkles")
         AppShortcut(intent: LockPrivateTabsIntent(), phrases: ["Lock private tabs in \(.applicationName)"], shortTitle: "Lock Private Tabs", systemImageName: "lock")
     }
 }

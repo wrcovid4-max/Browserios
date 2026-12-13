@@ -252,7 +252,7 @@ struct GeminiSettingsView: View {
             Section { Text(GeminiClient.credit).font(.footnote); Text("Hydrogen's Gemini AI is already set up. There is nothing to configure.").font(.footnote) }
             Section("Translate") { TextField("Translate to", text: $store.state.settings.translateTarget) }
             Section { Text("Page content from private tabs, passwords and form fields are never sent to Gemini. Anything else is sent only after you confirm a dialog listing exactly what will be shared.").font(.footnote) }
-        }.formStyle(.grouped).navigationTitle("Gemini")
+        }.formStyle(.grouped).navigationTitle("Hydrogen AI")
     }
 }
 
