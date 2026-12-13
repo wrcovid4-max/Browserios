@@ -142,7 +142,7 @@ struct Settings: Codable, Hashable {
     var blockAiOverviews = false // Google search: results open in the plain Web view, without AI Overviews
     var googleDefaultApplied = false // one-time: moves an older install to Google as the default, like Hydrogen on Android
     // Latest Flash model per Google's Gemini API docs (checked 14 Nov 2026).
-    var geminiModel = "gemini-3.8-flash"
+    var geminiModel = "gemini-3.7-flash"
     var translateTarget = "English"
     var sidebarCompact = false
     var trackingProtection = true

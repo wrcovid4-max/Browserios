@@ -19,11 +19,9 @@ final class GeminiClient {
         "Translate the following text into \(target). Keep meaning, tone and formatting. Return only the translation."
     }
 
-    /// Chosen by the developer only (GEMINI_MODEL build setting → Info.plist). Users cannot change it.
-    static var builtInModel: String {
-        let v = (Bundle.main.object(forInfoDictionaryKey: "GEMINI_MODEL") as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return (v.isEmpty || v.hasPrefix("$(")) ? "gemini-3.8-flash" : v
-    }
+    /// Fixed by the developer, not chosen by users.
+    static let builtInModel = "gemini-3.7-flash"
+    static let credit = "AI experience by Gemini (\(builtInModel)) by Google Inc."
 
     private func request(_ path: String, method: String) throws -> URLRequest {
         // Injected at build time (Info.plist ← GEMINI_API_KEY build setting). Users cannot enter their own.

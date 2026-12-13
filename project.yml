@@ -29,7 +29,6 @@ targets:
         GEMINI_API_KEY: "$(GEMINI_API_KEY)"
         TWELVE_DATA_API_KEY: "$(TWELVE_DATA_API_KEY)"
         FX_API_KEY: "$(FX_API_KEY)"
-        GEMINI_MODEL: "$(GEMINI_MODEL)"
     sources:
       - path: apple/TheBrowser
         excludes:
@@ -41,7 +40,6 @@ targets:
         GEMINI_API_KEY: ""
         TWELVE_DATA_API_KEY: ""
         FX_API_KEY: ""
-        GEMINI_MODEL: ""
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         GENERATE_INFOPLIST_FILE: YES

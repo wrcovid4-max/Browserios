@@ -16,6 +16,7 @@ struct GeminiPanel: View {
                 Button { store.messages = []; store.geminiError = nil } label: { Image(systemName: "trash") }.disabled(store.messages.isEmpty)
                 Button { store.geminiOpen = false } label: { Image(systemName: "xmark") }
             }
+            Text(GeminiClient.credit).font(.caption2).foregroundColor(.secondary)
             if privateTab { Text("Private tab: page content is never sent to Gemini.").font(.caption2).foregroundColor(.orange) }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
