@@ -632,8 +632,8 @@ final class BrowserStore: ObservableObject {
         for i in items { composed += "[Attached by the user — \(i.label)]\n\(i.text)\n\n---\n" }
         composed += prompt
         generating = true; geminiError = nil; streaming = ""
-        let model = state.settings.geminiModel
-        let onDevice = state.settings.preferOnDeviceAI && OnDeviceAI.isAvailable
+        let model = GeminiClient.builtInModel
+        let onDevice = false // users cannot switch AI provider; Gemini is built in
         geminiTask = Task {
             do {
                 if onDevice { streaming = try await OnDeviceAI.respond(system: GeminiClient.systemPrompt, prompt: composed) }

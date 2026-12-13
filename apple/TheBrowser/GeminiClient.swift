@@ -19,6 +19,12 @@ final class GeminiClient {
         "Translate the following text into \(target). Keep meaning, tone and formatting. Return only the translation."
     }
 
+    /// Chosen by the developer only (GEMINI_MODEL build setting → Info.plist). Users cannot change it.
+    static var builtInModel: String {
+        let v = (Bundle.main.object(forInfoDictionaryKey: "GEMINI_MODEL") as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return (v.isEmpty || v.hasPrefix("$(")) ? "gemini-3.8-flash" : v
+    }
+
     private func request(_ path: String, method: String) throws -> URLRequest {
         // Injected at build time (Info.plist ← GEMINI_API_KEY build setting). Users cannot enter their own.
         let raw = (Bundle.main.object(forInfoDictionaryKey: "GEMINI_API_KEY") as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

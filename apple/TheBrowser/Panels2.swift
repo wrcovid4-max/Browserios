@@ -247,21 +247,10 @@ struct PrivacySettingsView: View {
 
 struct GeminiSettingsView: View {
     @EnvironmentObject var store: BrowserStore
-    @State private var models: [String] = []
     var body: some View {
         Form {
             Section { Text("Hydrogen's Gemini AI is already set up. There is no key to enter.").font(.footnote) }
-            Section("Model") {
-                TextField("Model", text: $store.state.settings.geminiModel)
-                Text("Default: gemini-3.8-flash (latest Flash per Google's docs).").font(.caption2)
-                Button("Refresh models") { Task { models = (try? await GeminiClient().listModels()) ?? [] } }
-                ForEach(models, id: \.self) { m in Button(m) { store.state.settings.geminiModel = m } }
-            }
             Section("Translate") { TextField("Translate to", text: $store.state.settings.translateTarget) }
-            Section("On-device alternative") {
-                Toggle("Use Apple Intelligence on-device model when available", isOn: $store.state.settings.preferOnDeviceAI).disabled(!OnDeviceAI.isAvailable)
-                Text(OnDeviceAI.isAvailable ? "Nothing leaves the device. Long pages are truncated to fit the on-device model." : "Not available on this device (needs Apple Intelligence on iOS/macOS 26 or later).").font(.caption2)
-            }
             Section { Text("Page content from private tabs, passwords and form fields are never sent to Gemini. Anything else is sent only after you confirm a dialog listing exactly what will be shared.").font(.footnote) }
         }.formStyle(.grouped).navigationTitle("Gemini")
     }

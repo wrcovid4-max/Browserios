@@ -35,3 +35,5 @@ The GitHub Actions workflow performs the same project generation and simulator b
 ## API keys (never committed)
 Pass `GEMINI_API_KEY`, `TWELVE_DATA_API_KEY` and `FX_API_KEY` as build settings (`xcodebuild ... KEY=value`) or GitHub Actions secrets.
 Without them the matching feature shows a "not set up in this build" message.
+
+`GEMINI_MODEL` (optional build setting) picks the Gemini model. Only the developer sets it; users see a simple chat assistant with no provider, model or key settings.
