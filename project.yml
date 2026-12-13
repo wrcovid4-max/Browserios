@@ -27,6 +27,8 @@ targets:
         NSLocationWhenInUseUsageDescription: "Websites can ask for your location. You are asked each time."
         NSFaceIDUsageDescription: "Unlock private tabs and saved passwords."
         GEMINI_API_KEY: "$(GEMINI_API_KEY)"
+        TWELVE_DATA_API_KEY: "$(TWELVE_DATA_API_KEY)"
+        FX_API_KEY: "$(FX_API_KEY)"
     sources:
       - path: apple/TheBrowser
         excludes:
@@ -36,6 +38,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.thebrowser.hydrogen
         # Empty by default. Supplied at build time: `xcodebuild ... GEMINI_API_KEY=...` or the GitHub Actions secret. Never commit it.
         GEMINI_API_KEY: ""
+        TWELVE_DATA_API_KEY: ""
+        FX_API_KEY: ""
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         GENERATE_INFOPLIST_FILE: YES
