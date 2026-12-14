@@ -411,7 +411,7 @@ struct StartView: View {
             Button { store.commandBarOpen = true } label: { Label("Search", systemImage: "magnifyingglass").padding().frame(maxWidth: 420).glassCapsule() }.buttonStyle(.plain)
             Button { newsOpen = true } label: { Text("📰 Daily Business News") }.buttonStyle(.plain)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        .dailyBusinessNews(paperOpen: $newsOpen)
+        .dailyBusinessNews(paperOpen: $newsOpen) { url in store.navigate(url, inNewTab: true) }
     }
 }
 
