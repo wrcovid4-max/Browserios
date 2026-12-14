@@ -230,7 +230,8 @@ private struct NewsPaperView: View {
                         }
                     }
 
-                    SectionBar(title: "US STOCK EXCHANGE · FAANG & OTHERS")
+                    SectionBar(title: "US STOCK EXCHANGE")
+                    Text("FAANG & OTHERS").font(.system(size: 11, weight: .bold, design: .serif)).tracking(2).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
                     if let m = markets {
                         if m.quotes.isEmpty { note(m.quoteError ?? "Market data unavailable.") }
                         else {
@@ -248,7 +249,8 @@ private struct NewsPaperView: View {
                         }
                     } else { note("Setting the type…") }
 
-                    SectionBar(title: "EXCHANGE RATE · 1 US DOLLAR BUYS")
+                    SectionBar(title: "EXCHANGE RATE")
+                    Text("1 USD buys you…").font(.system(size: 13, weight: .bold, design: .serif).italic()).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .center).padding(.bottom, 6)
                     if let m = markets {
                         if m.rates.isEmpty { note(m.rateError ?? "Exchange rates unavailable.") }
                         else {
@@ -282,7 +284,7 @@ private struct NewsPaperView: View {
                                 }.padding(.top, 10)
                             } else { note("No timings for this selection.") }
                             Button { onOpenLink(dawnPrayers) } label: {
-                                Text("Starting times, from Dawn. Tap to open Dawn's prayer timings ›").font(.system(size: 11, weight: .bold, design: .serif).italic()).foregroundColor(downColor)
+                                Text("Prayer Timings from Dawn Newspaper Pakistan").font(.system(size: 11, weight: .bold, design: .serif).italic()).foregroundColor(downColor).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                             }.buttonStyle(.plain).padding(.top, 8)
                         }
                     } else { note("Setting the type…") }
