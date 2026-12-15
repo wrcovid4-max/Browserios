@@ -56,7 +56,7 @@ struct SettingsView: View {
         ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
         ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
         ("reading", "Reading list", "book"), ("extensions", "Extensions", "puzzlepiece.extension"), ("privacy", "Privacy", "eyeglasses"),
-        ("gemini", "Hydrogen AI", "sparkles"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
+        ("gemini", "Hydrogen AI", "sparkles"), ("dailynews", "Daily Hydrogen", "newspaper"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
     ]
     var body: some View {
         NavigationSplitView {
@@ -91,6 +91,7 @@ struct SettingsView: View {
                 case "extensions": ExtensionsSettingsView()
                 case "privacy": PrivacySettingsView()
                 case "gemini": GeminiSettingsView()
+                case "dailynews": DailyHydrogenSettingsView()
                 case "sync": SyncSettingsView()
                 default: AboutView()
                 }
@@ -124,6 +125,7 @@ struct SettingsView: View {
         case "extensions": return "Review installed extensions and the site access each extension has been granted."
         case "privacy": return "Configure privacy protections, tracking controls and site-specific exceptions."
         case "gemini": return "Configure Gemini and review how page content is handled before anything is sent to the service."
+        case "dailynews": return "Control the Daily Business News pop-up and newspaper, and add your own currencies to the exchange-rate list."
         case "sync": return "Configure encrypted browser-data synchronisation between supported Hydrogen clients."
         default: return "Hydrogen version, platform capabilities and project information."
         }

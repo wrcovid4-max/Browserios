@@ -403,13 +403,14 @@ struct AddressPill: View {
 struct StartView: View {
     @EnvironmentObject var store: BrowserStore
     @State private var newsOpen = false
+    @AppStorage("dailyNewsPaperEnabled") private var newsEnabled = true
     var body: some View {
         VStack(spacing: 14) {
             Image("HydrogenMark").resizable().scaledToFit().frame(width: 84, height: 84)
             Text("Hydrogen").font(.largeTitle).bold()
             Text("\(store.activeSpace.emoji) \(store.activeSpace.name)").font(.headline).foregroundColor(Color(argb: store.activeSpace.colorArgb))
             Button { store.commandBarOpen = true } label: { Label("Search", systemImage: "magnifyingglass").padding().frame(maxWidth: 420).glassCapsule() }.buttonStyle(.plain)
-            Button { newsOpen = true } label: { Text("📰 Daily Business News") }.buttonStyle(.plain)
+            if newsEnabled { Button { newsOpen = true } label: { Text("📰 Daily Business News") }.buttonStyle(.plain) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
         .dailyBusinessNews(paperOpen: $newsOpen) { url in store.navigate(url, inNewTab: true) }
     }

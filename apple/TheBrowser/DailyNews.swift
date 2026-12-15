@@ -10,16 +10,16 @@ private struct Story: Identifiable {
 private let editionNote = "Test edition: headlines are placeholders refreshed with each app update."
 
 private let stories: [Story] = [
+    Story(group: "TOP STORIES", section: "GULF", headline: "Second strike hits Riyadh's King Khalid airport in two days",
+          summary: "A projectile hit the international airport on Sunday, days after Houthi strikes that killed people in the Saudi capital.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
+    Story(group: "TOP STORIES", section: "DEFENCE", headline: "NATO commander warns alliance would hit back 'anything and everything' if attacked",
+          summary: "General Alexus Grynkewich spoke at the Warsaw Security Forum on Monday.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
+    Story(group: "TOP STORIES", section: "MIDDLE EAST", headline: "Iran offers to broker talks between Saudi Arabia and Yemen's Houthis",
+          summary: "Tehran made the offer on Sunday; analysts ask what it stands to gain.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
     Story(group: "TOP STORIES", section: "CHINA", headline: "Earthquake in northwest China kills at least 61",
-          summary: "A magnitude 5.8 quake struck Gansu province on Monday, injuring more than 100 and damaging thousands of homes, state media reported.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
-    Story(group: "TOP STORIES", section: "EUROPE", headline: "Serbia mourns after explosives factory blast near Belgrade",
-          summary: "At least 14 people died and more than 1,700 were hurt; security has been tightened at military and defence sites.", source: "Euronews", url: "https://www.euronews.com/video/2026/12/14/latest-news-bulletin-december-14th-2026-morning"),
+          summary: "A magnitude 5.8 quake struck Gansu province, injuring more than 100 and damaging thousands of homes, state media reported.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
     Story(group: "TOP STORIES", section: "DIPLOMACY", headline: "Trump hosts G20 leaders' summit in Miami amid controversy over excluded countries",
           summary: "World leaders gather as global conflicts loom large over the agenda.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
-    Story(group: "TOP STORIES", section: "MARKETS", headline: "Oil rises from four-month lows as fears of more Houthi attacks on Saudi Arabia weigh",
-          summary: "Investor concern over the Houthis offset political developments in Israel and the US.", source: "Reuters", url: "https://www.reuters.com/markets/commodities/"),
-    Story(group: "TOP STORIES", section: "MIDDLE EAST", headline: "Pro-Hezbollah protesters block roads near Lebanon's central bank",
-          summary: "The anti-government demonstrations have spread to new areas of the capital.", source: "Reuters", url: "https://www.reuters.com/world/middle-east/"),
     Story(group: "TECHNOLOGY", section: "SOCIAL MEDIA", headline: "Instagram, Facebook, WhatsApp and Meta's AI agent Muse hit by outage",
           summary: "Thousands of US users reported problems; Meta said it was working to restore service as quickly as possible.", source: "Reuters", url: "https://www.reuters.com/technology/"),
     Story(group: "TECHNOLOGY", section: "AI", headline: "South Korea unveils free, government-backed AI service",
@@ -58,15 +58,30 @@ private func plistKey(_ name: String) -> String {
     return v.hasPrefix("$(") ? "" : v
 }
 
+private struct RateLimited: Error {}
+
+/// What the reader sees instead of an error number.
+private func friendly(_ e: Error, _ what: String) -> String {
+    e is RateLimited ? "Too many requests, check later." : "\(what) unavailable right now."
+}
+
 private func fetchJSON(_ url: String) async throws -> [String: Any] {
     guard let u = URL(string: url) else { throw URLError(.badURL) }
     var r = URLRequest(url: u); r.timeoutInterval = 20
     let (data, resp) = try await URLSession.shared.data(for: r)
-    if let h = resp as? HTTPURLResponse, !(200...299).contains(h.statusCode) { throw URLError(.badServerResponse) }
+    if let h = resp as? HTTPURLResponse, !(200...299).contains(h.statusCode) { throw h.statusCode == 429 ? RateLimited() : URLError(.badServerResponse) }
     return (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
 }
 
-private func loadMarkets() async -> Markets {
+private var cachedMarkets: (at: Date, custom: [String], markets: Markets)?
+
+private func currencyLabel(_ code: String) -> String {
+    if let n = Locale(identifier: "en_US").localizedString(forCurrencyCode: code), n != code { return "\(n) (\(code))" }
+    return code
+}
+
+private func loadMarkets(custom: [String]) async -> Markets {
+    if let c = cachedMarkets, c.custom == custom, Date().timeIntervalSince(c.at) < 300 { return c.markets }
     var m = Markets()
     let td = plistKey("TWELVE_DATA_API_KEY")
     if td.isEmpty { m.quoteError = "Market data isn't set up in this build." }
@@ -74,24 +89,25 @@ private func loadMarkets() async -> Markets {
         do {
             let syms = tickers.map { $0.0 }.joined(separator: ",")
             let root = try await fetchJSON("https://api.twelvedata.com/quote?symbol=\(syms)&apikey=\(td)")
-            if (root["status"] as? String) == "error" { throw URLError(.cannotParseResponse) }
+            if (root["status"] as? String) == "error" { throw (root["code"] as? Int) == 429 ? RateLimited() : URLError(.cannotParseResponse) }
             m.quotes = tickers.compactMap { sym, name in
                 guard let o = root[sym] as? [String: Any], (o["status"] as? String) != "error",
                       let close = Double(o["close"] as? String ?? "") else { return nil }
                 return Quote(symbol: sym, name: name, price: close, change: Double(o["change"] as? String ?? "") ?? 0, pct: Double(o["percent_change"] as? String ?? "") ?? 0)
             }
             if m.quotes.isEmpty { m.quoteError = "No quotes returned." }
-        } catch { m.quoteError = "Market data unavailable." }
+        } catch { m.quoteError = friendly(error, "Market data") }
     }
     let fx = plistKey("FX_API_KEY")
     if fx.isEmpty { m.rateError = "Exchange rates aren't set up in this build." }
     else {
         do {
             let root = try await fetchJSON("https://v6.exchangerate-api.com/v6/\(fx)/latest/USD")
+            if (root["error-type"] as? String)?.contains("quota") == true { throw RateLimited() }
             guard (root["result"] as? String) == "success", let cr = root["conversion_rates"] as? [String: Any] else { throw URLError(.cannotParseResponse) }
-            for c in ["IRR", "SAR", "PKR", "CNY", "EUR", "INR", "GBP"] { if let v = cr[c] as? Double { m.rates[c] = v } }
+            for c in ["IRR", "SAR", "PKR", "CNY", "EUR", "INR", "GBP"] + custom { if let v = cr[c] as? Double { m.rates[c] = v } }
             if let irr = m.rates["IRR"] { m.rates["TMN"] = irr / 10 } // 1 Toman = 10 Rials
-        } catch { m.rateError = "Exchange rates unavailable." }
+        } catch { m.rateError = friendly(error, "Exchange rates") }
     }
     // Prayer times: Dawn's page has three tables in a fixed order (Jafariya, Hanafi, Shafi'i).
     do {
@@ -114,7 +130,8 @@ private func loadMarkets() async -> Markets {
         }
         for (i, name) in ["Jafariya", "Hanafi", "Shafi'i"].enumerated() { let p = parse(tables[i]); if !p.isEmpty { m.prayers[name] = p } }
         if m.prayers.isEmpty { throw URLError(.cannotParseResponse) }
-    } catch { m.prayerError = "Prayer times unavailable right now." }
+    } catch { m.prayerError = friendly(error, "Prayer times") }
+    if !m.quotes.isEmpty && !m.rates.isEmpty { cachedMarkets = (Date(), custom, m) }
     return m
 }
 
@@ -140,15 +157,17 @@ private struct DailyNewsModifier: ViewModifier {
     @Binding var paperOpen: Bool
     let onOpenLink: (String) -> Void
     @AppStorage("dailyNewsLastShown") private var lastShown = ""
+    @AppStorage("dailyNewsPopupEnabled") private var popupEnabled = true
+    @AppStorage("dailyNewsPaperEnabled") private var paperEnabled = true
     @State private var popup = false
 
     private static func today() -> String { ISO8601DateFormatter().string(from: Date()).prefix(10).description }
 
     func body(content: Content) -> some View {
         content
-            .onAppear { if lastShown != Self.today() { lastShown = Self.today(); popup = true } }
+            .onAppear { if paperEnabled && popupEnabled && lastShown != Self.today() { lastShown = Self.today(); popup = true } }
             .overlay {
-                if popup {
+                if popup && popupEnabled && paperEnabled {
                     ZStack {
                         Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { popup = false }
                         VStack(spacing: 8) {
@@ -167,7 +186,7 @@ private struct DailyNewsModifier: ViewModifier {
                     }
                 }
             }
-            .fullScreenCover(isPresented: $paperOpen) { NewsPaperView(onClose: { paperOpen = false }, onOpenLink: { url in paperOpen = false; onOpenLink(url) }) }
+            .fullScreenCover(isPresented: Binding(get: { paperOpen && paperEnabled }, set: { paperOpen = $0 })) { NewsPaperView(onClose: { paperOpen = false }, onOpenLink: { url in paperOpen = false; onOpenLink(url) }) }
     }
 }
 
@@ -185,6 +204,8 @@ private struct NewsPaperView: View {
     @State private var markets: Markets?
     @State private var school = "Hanafi"
     @State private var city = "Lahore"
+    @AppStorage("dailyNewsCurrencies") private var customCsv = ""
+    private var custom: [String] { customCsv.split(separator: ",").map(String.init).filter { $0.count == 3 } }
 
     private var dateLine: String {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "EEEE, MMMM d, yyyy"; return f.string(from: Date())
@@ -260,7 +281,7 @@ private struct NewsPaperView: View {
                     if let m = markets {
                         if m.rates.isEmpty { note(m.rateError ?? "Exchange rates unavailable.") }
                         else {
-                            ForEach(rateRows, id: \.0) { code, label in
+                            ForEach(rateRows + custom.filter { c in !rateRows.contains { $0.0 == c } }.map { ($0, currencyLabel($0)) }, id: \.0) { code, label in
                                 if let r = m.rates[code] {
                                     VStack(spacing: 0) {
                                         HStack { Text(label).font(.system(.footnote, design: .serif).bold()); Spacer()
@@ -300,6 +321,49 @@ private struct NewsPaperView: View {
                 }.padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: 720)
             }
         }
-        .task { markets = await loadMarkets() }
+        .task(id: customCsv) { markets = nil; markets = await loadMarkets(custom: custom) }
+    }
+}
+
+
+// MARK: - Settings → Daily Hydrogen
+
+struct DailyHydrogenSettingsView: View {
+    @AppStorage("dailyNewsPopupEnabled") private var popupEnabled = true
+    @AppStorage("dailyNewsPaperEnabled") private var paperEnabled = true
+    @AppStorage("dailyNewsCurrencies") private var customCsv = ""
+    @State private var code = ""
+
+    private var list: [String] { customCsv.split(separator: ",").map(String.init).filter { $0.count == 3 } }
+    private var known: Bool { code.count == 3 && Locale.commonISOCurrencyCodes.contains(code) }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Daily Hydrogen pop-up", isOn: $popupEnabled).disabled(!paperEnabled)
+                Text("Show the “Daily Business News” pop-up the first time you open Home each day.").font(.footnote).foregroundColor(.secondary)
+            }
+            Section {
+                Toggle("Daily Hydrogen newspaper", isOn: $paperEnabled)
+                Text("Turn this off to remove the newspaper completely: no pop-up and no button on Home.").font(.footnote).foregroundColor(.secondary)
+            }
+            Section("Custom currency") {
+                Text("Add any 3-letter currency code (for example AED, JPY or TRY) to the exchange-rate list in the paper.").font(.footnote).foregroundColor(.secondary)
+                HStack {
+                    TextField("Currency code", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                        .onChange(of: code) { v in code = String(v.uppercased().filter { $0.isLetter }.prefix(3)) }
+                    Button("Add") {
+                        if known && !list.contains(code) { customCsv = (list + [code]).joined(separator: ",") }
+                        code = ""
+                    }.disabled(!known)
+                }
+                if code.count == 3 && !known { Text("That isn't a recognised currency code.").font(.footnote).foregroundColor(.secondary) }
+                ForEach(list, id: \.self) { c in
+                    HStack { Text(currencyLabel(c)); Spacer()
+                        Button("Remove", role: .destructive) { customCsv = list.filter { $0 != c }.joined(separator: ",") }.buttonStyle(.borderless) }
+                }
+            }
+        }
+        .navigationTitle("Daily Hydrogen")
     }
 }
