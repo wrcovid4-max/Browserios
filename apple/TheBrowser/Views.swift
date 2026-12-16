@@ -317,7 +317,7 @@ struct DetailView: View {
                     .accessibilityLabel("Home")
                 NavButtons()
             }
-            ToolbarItem(placement: .principal) { AddressPill() }
+            ToolbarItem(placement: .principal) { if store.state.settings.searchBarPosition != "bottom" { AddressPill() } }
             ToolbarItemGroup(placement: .primaryAction) {
                 if let l = store.netSpeed.label { Button { store.netSpeed.retest(store.state.settings.netSpeed) } label: { Text(l).font(.caption2) } }
                 if store.canFill(store.activeTab) { Button { store.fillCurrentPage() } label: { Image(systemName: "key.fill") } }
@@ -341,6 +341,10 @@ struct DetailView: View {
         }
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Search bar at the bottom (Settings → Appearance → Search bar), within thumb's reach.
+            if store.state.settings.searchBarPosition == "bottom" { AddressPill(atBottom: true).padding(.horizontal, 12).padding(.vertical, 6) }
+        }
     }
 }
 
@@ -349,17 +353,18 @@ struct WebDetail: View {
     let tab: BrowserTab
     var body: some View {
         let session = store.session(for: tab)
-        ProgressWrapper(session: session) { WebViewHost(session: session) }.id(tab.id + tab.spaceId)
+        ProgressWrapper(session: session, tint: Color.fromSetting(store.state.settings.progressBarColor)) { WebViewHost(session: session) }.id(tab.id + tab.spaceId)
             .overlay { if store.coverTabId == tab.id { LoadingCoverView(session: session, tabId: tab.id) } }
     }
 }
 
 struct ProgressWrapper<Content: View>: View {
     @ObservedObject var session: WebSession
+    var tint: Color? = nil   // Settings → Appearance → Loading bar colour (nil = system accent)
     @ViewBuilder var content: () -> Content
     var body: some View {
         VStack(spacing: 0) {
-            if session.progress < 1 { ProgressView(value: session.progress).progressViewStyle(.linear) }
+            if session.progress < 1 { ProgressView(value: session.progress).progressViewStyle(.linear).tint(tint) }
             content()
         }
     }
@@ -380,23 +385,59 @@ struct NavButtons: View {
 
 struct AddressPill: View {
     @EnvironmentObject var store: BrowserStore
+    var atBottom = false
     var body: some View {
-        HStack(spacing: 6) {
-            if let t = store.activeTab, !t.url.isEmpty {
-                let secure = t.url.hasPrefix("https://")
-                Button { store.siteInfoOpen = true } label: { Image(systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill").foregroundColor(secure ? .accentColor : .red) }.buttonStyle(.plain)
-                    .accessibilityLabel(secure ? "Secure connection. Site details" : "Not secure. Site details")
-                if t.isPrivate { Text("🕶").font(.caption) }
-            }
-            Button { store.commandBarOpen = true } label: {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    Text(store.activeTab.flatMap { $0.url.isEmpty ? nil : $0.url } ?? "Search")
-                        .fixedSize(horizontal: true, vertical: false)
+        if let s = store.activeSession { Host(session: s, atBottom: atBottom) } else { Pill(color: nil, light: true, atBottom: atBottom) }
+    }
+
+    /// Watches the page so the pill can take its colour.
+    struct Host: View {
+        @ObservedObject var session: WebSession
+        let atBottom: Bool
+        var body: some View { Pill(color: session.pageColor, light: session.pageIsLight, atBottom: atBottom) }
+    }
+
+    struct Pill: View {
+        @EnvironmentObject var store: BrowserStore
+        let color: Color?
+        let light: Bool
+        let atBottom: Bool
+        var body: some View {
+            let style = store.state.settings.searchBarStyle        // standard | compact | compact_color
+            let compact = style != "standard"
+            let tint: Color? = style == "compact_color" ? color : nil
+            let fg: Color? = tint == nil ? nil : (light ? .black : .white)
+            HStack(spacing: 6) {
+                if let t = store.activeTab, !t.url.isEmpty {
+                    let secure = t.url.hasPrefix("https://")
+                    Button { store.siteInfoOpen = true } label: { Image(systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill").foregroundColor(secure ? (fg ?? .accentColor) : .red) }.buttonStyle(.plain)
+                        .accessibilityLabel(secure ? "Secure connection. Site details" : "Not secure. Site details")
+                    if t.isPrivate { Text("🕶").font(.caption) }
                 }
-                .frame(minWidth: 180, maxWidth: 420, alignment: .leading)
-            }.buttonStyle(.plain)
+                Button { store.commandBarOpen = true } label: {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        Text(addressText(compact: compact))
+                            .font(compact ? .footnote : .body)
+                            .foregroundColor(fg)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .frame(minWidth: atBottom ? 0 : 180, maxWidth: atBottom ? .infinity : 420, alignment: .leading)
+                }.buttonStyle(.plain)
+            }
+            .padding(.vertical, compact ? 3 : 6).padding(.horizontal, compact ? 10 : 12)
+            .pillBackground(tint)
         }
-        .padding(.vertical, 6).padding(.horizontal, 12).glassCapsule()
+        private func addressText(compact: Bool) -> String {
+            guard let url = store.activeTab.flatMap({ $0.url.isEmpty ? nil : $0.url }) else { return "Search" }
+            return compact ? (AirTrafficControl.host(of: url) ?? url) : url   // slim styles show just the site name
+        }
+    }
+}
+
+extension View {
+    /// The pill's background: the page's own colour when there is one, otherwise the usual glass.
+    @ViewBuilder func pillBackground(_ tint: Color?) -> some View {
+        if let tint { self.background(tint, in: Capsule()) } else { self.glassCapsule() }
     }
 }
 
@@ -648,7 +689,7 @@ struct LittleWindowView: View {
                 Spacer()
                 Button("Open in TheBrowser") { BrowserStore.shared.openLink(url) }
             }.padding(8)
-            ProgressWrapper(session: session) { WebViewHost(session: session) }
+            ProgressWrapper(session: session, tint: Color.fromSetting(BrowserStore.shared.state.settings.progressBarColor)) { WebViewHost(session: session) }
         }.onAppear { session.load(url) }
     }
 }

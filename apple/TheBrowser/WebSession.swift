@@ -49,6 +49,9 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     @Published var url = ""
     @Published var title = ""
     @Published var progress = 1.0
+    /// The colour the page reports (theme-color or its background). Only read when the search bar is set to take the page's colour.
+    @Published var pageColor: Color?
+    @Published var pageIsLight = true
     @Published var canGoBack = false
     @Published var canGoForward = false
 
@@ -77,6 +80,10 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         config.userContentController.add(bridge, name: "tbShield")
         if context.shield.enabled {
             config.userContentController.addUserScript(WKUserScript(source: ShieldScripts.pageScript(toggles, s: context.shield, seed: context.seed), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        else if context.shield.gpc {
+            // "Do not sell or share my data" works even when tracker blocking is off.
+            config.userContentController.addUserScript(WKUserScript(source: ShieldScripts.gpcScript(context.shield), injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         if context.captureCredentials && !context.isPrivate {
             config.userContentController.addUserScript(WKUserScript(source: ShieldScripts.credentialScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -121,6 +128,8 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         ucc.removeAllUserScripts()
         if ctx.shield.enabled {
             ucc.addUserScript(WKUserScript(source: ShieldScripts.pageScript(ctx.shield.effective(), s: ctx.shield, seed: ctx.seed), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        } else if ctx.shield.gpc {
+            ucc.addUserScript(WKUserScript(source: ShieldScripts.gpcScript(ctx.shield), injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         if ctx.captureCredentials && !ctx.isPrivate {
             ucc.addUserScript(WKUserScript(source: ShieldScripts.credentialScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -218,10 +227,18 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     func loadChecked(_ s: String) {
         guard let u = URL(string: s) else { return }
         switch decide(u) {
-        case .allow: webView.load(URLRequest(url: u))
-        case .rewrite(let n): webView.load(URLRequest(url: n))
+        case .allow: webView.load(signalledRequest(u))
+        case .rewrite(let n): webView.load(signalledRequest(n))
         case .stop(let b): if let b { onSecurityBlock?(b) }
         }
+    }
+
+    /// Adds the "do not sell or share my data" (Sec-GPC) and Do Not Track headers to a page load. Each one is its own setting.
+    private func signalledRequest(_ url: URL) -> URLRequest {
+        var r = URLRequest(url: url)
+        if context.shield.gpc { r.setValue("1", forHTTPHeaderField: "Sec-GPC") }
+        if context.shield.dnt { r.setValue("1", forHTTPHeaderField: "DNT") }
+        return r
     }
 
     /// Google's "Web" view (udm=14) leaves out AI Overviews. A Google search with no view chosen is sent there;
@@ -321,6 +338,19 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if let u = webView.url?.absoluteString { onFinished?(u, webView.title ?? "") }
+        refreshPageColor()
+    }
+
+    /// Reads the page's colour on this device (no network). Does nothing unless the search bar style needs it.
+    func refreshPageColor() {
+        guard BrowserStore.shared.state.settings.searchBarStyle == "compact_color" else { if pageColor != nil { pageColor = nil }; return }
+        webView.evaluateJavaScript(ShieldScripts.pageColorScript) { [weak self] result, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let css = result as? String, let c = CSSColor.parse(css) { self.pageColor = Color(red: c.r, green: c.g, blue: c.b); self.pageIsLight = CSSColor.isLight(c) }
+                else { self.pageColor = nil }
+            }
+        }
     }
 
     // MARK: WKDownloadDelegate (destination + completion are handled by DownloadCenter via the delegate hooks below)

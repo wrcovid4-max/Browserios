@@ -52,6 +52,26 @@ struct AppearanceSettingsView: View {
                 Toggle("Open well-known sites directly (type \"youtube\")", isOn: $store.state.settings.searchToPage)
                 Toggle("Block Google AI Overviews", isOn: $store.state.settings.blockAiOverviews)
             }
+            Section("Search bar") {
+                Picker("Position", selection: $store.state.settings.searchBarPosition) { Text("Top").tag("top"); Text("Bottom").tag("bottom") }.pickerStyle(.segmented)
+                Picker("Style", selection: $store.state.settings.searchBarStyle) { Text("Standard").tag("standard"); Text("Compact").tag("compact"); Text("Compact + page colour").tag("compact_color") }
+                    .onChange(of: store.state.settings.searchBarStyle) { _, _ in store.activeSession?.refreshPageColor() }
+                Text("Compact shows just the site name in a slim pill. With page colour, the pill takes the colour of the website you are on; that colour is read from the page on this device only.").font(.caption2)
+            }
+            Section("Loading bar colour") {
+                let cur = store.state.settings.progressBarColor
+                ScrollView(.horizontal) { HStack {
+                    Button("Default") { store.state.settings.progressBarColor = "default" }.buttonStyle(.bordered)
+                    ForEach([0xFF0F7B76, 0xFF1A73E8, 0xFF6C5CE7, 0xFF2E7D32, 0xFFF57C00, 0xFFD93025, 0xFFE91E63, 0xFFF9AB00, 0xFF000000, 0xFFFFFFFF] as [Int64], id: \.self) { c in
+                        let hex = String(format: "#%06X", Int(c & 0xFFFFFF))
+                        Circle().fill(Color(argb: c)).overlay(Circle().stroke(.secondary.opacity(0.4))).frame(width: 30, height: 30)
+                            .overlay(cur.uppercased() == hex ? Text("✓").foregroundColor(c == 0xFFFFFFFF ? .black : .white) : nil)
+                            .onTapGesture { store.state.settings.progressBarColor = hex }
+                    }
+                } }
+                TextField("Custom colour (#RRGGBB)", text: Binding(get: { cur.hasPrefix("#") ? cur : "" }, set: { v in let t = v.trimmingCharacters(in: .whitespaces); if Color.fromSetting(t) != nil { store.state.settings.progressBarColor = t.uppercased() } }))
+                ProgressView(value: 0.6).progressViewStyle(.linear).tint(Color.fromSetting(cur))
+            }
             Section("Background") {
                 Picker("Style", selection: $store.state.settings.theme.mode) { Text("Default").tag("default"); Text("Colour").tag("color"); Text("Gradient").tag("gradient"); Text("Picture").tag("image") }.pickerStyle(.segmented)
                 if t.mode == "color" { swatches(ThemePresets.colours, selected: t.colorArgb) { store.state.settings.theme.colorArgb = $0 } }

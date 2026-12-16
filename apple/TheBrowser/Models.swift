@@ -165,6 +165,9 @@ struct Settings: Codable, Hashable {
     var inactivityRevokeDays = 90
     var searchToPage = true   // a well-known site name (e.g. "youtube") opens that site directly
     var funFacts = true       // "Did you know?" on the loading screen
+    var progressBarColor = "default"   // page-loading bar: default (system accent) | #RRGGBB
+    var searchBarPosition = "top"      // top | bottom
+    var searchBarStyle = "standard"    // standard | compact (slim, no colour) | compact_color (slim, takes the page's colour)
 
     init() {}
     init(from d: Decoder) throws {
@@ -196,11 +199,15 @@ struct Settings: Codable, Hashable {
         inactivityRevokeDays = try c.decodeIfPresent(Int.self, forKey: .inactivityRevokeDays) ?? def.inactivityRevokeDays
         searchToPage = try c.decodeIfPresent(Bool.self, forKey: .searchToPage) ?? true
         funFacts = try c.decodeIfPresent(Bool.self, forKey: .funFacts) ?? true
+        progressBarColor = try c.decodeIfPresent(String.self, forKey: .progressBarColor) ?? "default"
+        searchBarPosition = try c.decodeIfPresent(String.self, forKey: .searchBarPosition) ?? "top"
+        searchBarStyle = try c.decodeIfPresent(String.self, forKey: .searchBarStyle) ?? "standard"
     }
     enum Keys: String, CodingKey {
         case searchEngine, googleDefaultApplied, blockAiOverviews, geminiModel, translateTarget, sidebarCompact, trackingProtection, searchSuggestions
         case littleWindowForExternal, preferOnDeviceAI, readerFontPx, readerTheme, readerLineHeight, readerMarginPx
         case shield, netSpeed, theme, openPdfInViewer, privateAutoLock, passwordManager, neverSavePasswords, permissionDefaults, permissionExpiryHours, inactivityRevokeDays, searchToPage, funFacts
+        case progressBarColor, searchBarPosition, searchBarStyle
     }
 }
 
@@ -254,6 +261,39 @@ extension Color {
         let v = UInt64(bitPattern: argb)
         self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
+}
+
+extension Color {
+    /// "#RRGGBB" (what the loading-bar setting stores) → a colour, or nil for "default" or anything else.
+    static func fromSetting(_ s: String) -> Color? {
+        guard s.count == 7, s.hasPrefix("#"), let v = Int64(s.dropFirst(), radix: 16) else { return nil }
+        return Color(argb: 0xFF000000 | v)
+    }
+}
+
+/// Reads the colours websites report (theme-color meta tag, computed background): "#rgb", "#rrggbb", "rgb(…)", "rgba(…)".
+enum CSSColor {
+    static func parse(_ input: String) -> (r: Double, g: Double, b: Double)? {
+        let s = input.trimmingCharacters(in: .whitespaces).lowercased()
+        if s.isEmpty || s == "transparent" { return nil }
+        if s.hasPrefix("#") {
+            var h = String(s.dropFirst())
+            if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
+            if h.count == 8 { h = String(h.prefix(6)) }
+            guard h.count == 6, let v = Int(h, radix: 16) else { return nil }
+            return (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
+        }
+        if s.hasPrefix("rgb"), let open = s.firstIndex(of: "("), let close = s.firstIndex(of: ")"), open < close {
+            let parts = s[s.index(after: open)..<close].split(whereSeparator: { $0 == "," || $0 == " " || $0 == "/" }).map(String.init)
+            guard parts.count >= 3 else { return nil }
+            func ch(_ x: String) -> Double? { x.hasSuffix("%") ? Double(x.dropLast()).map { $0 * 2.55 } : Double(x) }
+            guard let r = ch(parts[0]), let g = ch(parts[1]), let b = ch(parts[2]) else { return nil }
+            if parts.count > 3, let a = Double(parts[3].replacingOccurrences(of: "%", with: "")), a <= 0.05 { return nil }
+            return (min(max(r, 0), 255) / 255, min(max(g, 0), 255) / 255, min(max(b, 0), 255) / 255)
+        }
+        return nil
+    }
+    static func isLight(_ c: (r: Double, g: Double, b: Double)) -> Bool { (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 0.59 }
 }
 
 let spaceColors: [Int64] = [0xFF6C5CE7, 0xFF0984E3, 0xFF00B894, 0xFFFDCB6E, 0xFFE17055, 0xFFD63031, 0xFFE84393, 0xFF636E72]

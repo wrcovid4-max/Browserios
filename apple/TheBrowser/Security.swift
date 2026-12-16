@@ -166,6 +166,17 @@ enum ShieldScripts {
         return template.replacingOccurrences(of: "__CONFIG__", with: cfg)
     }
 
+    /// "Do not sell or share my data": just the Global Privacy Control signal, used when the tracker shield is switched off.
+    static func gpcScript(_ s: ShieldSettings) -> String {
+        let off = s.siteOff.map { h in (try? String(data: JSONSerialization.data(withJSONObject: [h], options: []), encoding: .utf8)).flatMap { String($0.dropFirst().dropLast()) } ?? "\"\"" }.joined(separator: ",")
+        return "(function(){try{var off=[\(off)];if(off.indexOf(location.hostname)>=0)return;Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true;},configurable:true});}catch(e){}})();"
+    }
+
+    /// Reads the page's colour: the theme-color meta tag, else the page background. Returns "" when the page has none.
+    static let pageColorScript = """
+    (function(){try{var m=document.querySelector('meta[name="theme-color"]');var c=m&&m.content;var t=function(x){return !x||x==='transparent'||x==='rgba(0, 0, 0, 0)'};if(t(c)){c=getComputedStyle(document.body||document.documentElement).backgroundColor}if(t(c)){c=getComputedStyle(document.documentElement).backgroundColor}return t(c)?'':c}catch(e){return ''}})()
+    """
+
     static let credentialScript = #"""
     (function(){try{ if(window.top!==window) return;
     function send(f){try{var pw=f.querySelector('input[type=password]'); if(!pw||!pw.value) return;
