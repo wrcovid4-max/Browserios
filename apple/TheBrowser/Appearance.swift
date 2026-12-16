@@ -64,7 +64,7 @@ struct AppearanceSettingsView: View {
                     Button("Default") { store.state.settings.progressBarColor = "default" }.buttonStyle(.bordered)
                     ForEach([0xFF0F7B76, 0xFF1A73E8, 0xFF6C5CE7, 0xFF2E7D32, 0xFFF57C00, 0xFFD93025, 0xFFE91E63, 0xFFF9AB00, 0xFF000000, 0xFFFFFFFF] as [Int64], id: \.self) { c in
                         let hex = String(format: "#%06X", Int(c & 0xFFFFFF))
-                        Circle().fill(Color(argb: c)).overlay(Circle().stroke(.secondary.opacity(0.4))).frame(width: 30, height: 30)
+                        Circle().fill(Color(argb: c)).overlay(Circle().stroke(Color.secondary.opacity(0.4))).frame(width: 30, height: 30)
                             .overlay(cur.uppercased() == hex ? Text("✓").foregroundColor(c == 0xFFFFFFFF ? .black : .white) : nil)
                             .onTapGesture { store.state.settings.progressBarColor = hex }
                     }

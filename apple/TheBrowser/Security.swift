@@ -168,7 +168,11 @@ enum ShieldScripts {
 
     /// "Do not sell or share my data": just the Global Privacy Control signal, used when the tracker shield is switched off.
     static func gpcScript(_ s: ShieldSettings) -> String {
-        let off = s.siteOff.map { h in (try? String(data: JSONSerialization.data(withJSONObject: [h], options: []), encoding: .utf8)).flatMap { String($0.dropFirst().dropLast()) } ?? "\"\"" }.joined(separator: ",")
+        func quote(_ h: String) -> String {
+            guard let d = try? JSONSerialization.data(withJSONObject: [h], options: []), let j = String(data: d, encoding: .utf8) else { return "\"\"" }
+            return String(j.dropFirst().dropLast())
+        }
+        let off = s.siteOff.map(quote).joined(separator: ",")
         return "(function(){try{var off=[\(off)];if(off.indexOf(location.hostname)>=0)return;Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true;},configurable:true});}catch(e){}})();"
     }
 
