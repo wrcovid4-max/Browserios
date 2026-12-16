@@ -107,7 +107,8 @@ struct HistorySettingsView: View {
             }
             ForEach(days, id: \.self) { day in
                 let entries = list.filter { cal.isDate(Date(timeIntervalSince1970: Double($0.time) / 1000), inSameDayAs: day) }
-                Section(cal.isDateInToday(day) ? "Today" : cal.isDateInYesterday(day) ? "Yesterday" : Self.dayFmt.string(from: day)) {
+                let title: String = cal.isDateInToday(day) ? "Today" : (cal.isDateInYesterday(day) ? "Yesterday" : Self.dayFmt.string(from: day))
+                Section(title) {
                     ForEach(entries) { h in
                         VStack(alignment: .leading) { Text(h.title.isEmpty ? h.url : h.title).lineLimit(1); Text(h.url).font(.caption).foregroundColor(.secondary).lineLimit(1) }
                             .contentShape(Rectangle())

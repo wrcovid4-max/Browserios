@@ -406,11 +406,11 @@ struct AddressPill: View {
             let style = store.state.settings.searchBarStyle        // standard | compact | compact_color
             let compact = style != "standard"
             let tint: Color? = style == "compact_color" ? color : nil
-            let fg: Color? = tint == nil ? nil : (light ? .black : .white)
+            let fg: Color? = tint == nil ? nil : (light ? Color.black : Color.white)
             HStack(spacing: 6) {
                 if let t = store.activeTab, !t.url.isEmpty {
                     let secure = t.url.hasPrefix("https://")
-                    Button { store.siteInfoOpen = true } label: { Image(systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill").foregroundColor(secure ? (fg ?? .accentColor) : .red) }.buttonStyle(.plain)
+                    Button { store.siteInfoOpen = true } label: { Image(systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill").foregroundColor(secure ? (fg ?? Color.accentColor) : .red) }.buttonStyle(.plain)
                         .accessibilityLabel(secure ? "Secure connection. Site details" : "Not secure. Site details")
                     if t.isPrivate { Text("🕶").font(.caption) }
                 }
