@@ -54,7 +54,7 @@ struct SettingsView: View {
     private let sections: [(id: String, title: String, icon: String)] = [
         ("appearance", "Appearance", "paintpalette"), ("security", "Security & Privacy", "shield.lefthalf.filled"), ("spaces", "Spaces", "square.grid.2x2"), ("profiles", "Profiles", "person.2"),
         ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
-        ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("import", "Import from another browser", "square.and.arrow.down"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
+        ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
         ("reading", "Reading list", "book"), ("extensions", "Extensions", "puzzlepiece.extension"), ("privacy", "Privacy", "eyeglasses"),
         ("gemini", "Hydrogen AI", "sparkles"), ("dailynews", "Daily Hydrogen", "newspaper"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
     ]
@@ -85,7 +85,6 @@ struct SettingsView: View {
                 case "passwords": PasswordsView()
                 case "bookmarks": BookmarksSettingsView()
                 case "history": HistorySettingsView()
-                case "import": ImportSettingsView()
                 case "downloads": DownloadsSettingsView()
                 case "notes": NotesSettingsView()
                 case "reading": ReadingSettingsView()
@@ -120,7 +119,6 @@ struct SettingsView: View {
         case "passwords": return "Manage saved credentials in the protected vault. Unlocking requires device authentication when available."
         case "bookmarks": return "Manage saved pages and bookmark collections."
         case "history": return "Review and clear browsing history."
-        case "import": return "Bring bookmarks, history and saved passwords from Chrome, Safari, Arc, Dia, Firefox, Edge and other browsers."
         case "downloads": return "Review downloaded files and their status."
         case "notes": return "Keep research notes and clips associated with pages."
         case "reading": return "Save pages for offline reading and manage your reading list."
@@ -168,10 +166,7 @@ struct SecurityCentreView: View {
             Section("HTTPS and connection") {
                 Picker("HTTPS", selection: Binding(get: { sh.httpsMode }, set: { v in store.updateShield { $0.httpsMode = v } })) { Text("Off").tag("off"); Text("HTTPS-First").tag("first"); Text("Strict").tag("strict") }.pickerStyle(.segmented)
                 Text("HTTPS-First upgrades http:// links and warns if a site can't do HTTPS. Strict never opens HTTP. Invalid certificates are always stopped with a warning and can't be bypassed on Apple platforms. Mixed content, HSTS and certificate checks are enforced by WebKit.").font(.caption2)
-                Toggle("Do not sell or share my data (Global Privacy Control)", isOn: Binding(get: { sh.gpc }, set: { v in store.updateShield { $0.gpc = v } }))
-                Text("Tells every website you visit that you opt out of the sale or sharing of your personal data. Some privacy laws, such as California's, require websites to respect it; elsewhere sites don't have to, and Hydrogen can't force them. Works even if tracker blocking is off, and skips sites you turned protection off for. Applies to pages you open next.").font(.caption2)
-                Button("Open the Global Privacy Control site to check") { store.settingsSection = nil; store.navigate("https://globalprivacycontrol.org/", inNewTab: true) }
-                Toggle("Send Do Not Track", isOn: Binding(get: { sh.dnt }, set: { v in store.updateShield { $0.dnt = v } }))
+                Toggle("Send Global Privacy Control & Do Not Track", isOn: Binding(get: { sh.gpc && sh.dnt }, set: { v in store.updateShield { $0.gpc = v; $0.dnt = v } }))
                 Picker("WebRTC", selection: Binding(get: { sh.webRtc }, set: { v in store.updateShield { $0.webRtc = v } })) { Text("Default").tag("default"); Text("Relay only").tag("relay"); Text("Disabled").tag("off") }
             }
             if sh.level == "custom" {

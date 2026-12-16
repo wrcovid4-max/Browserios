@@ -466,23 +466,7 @@ final class BrowserStore: ObservableObject {
         let pid = state.spaces.first { $0.id == t.spaceId }?.profileId ?? "default"
         if let last = state.history.first(where: { $0.profileId == pid }), last.url == url, nowMillis() - last.time < 30_000 { return }
         state.history.insert(HistoryEntry(id: UUID().uuidString, profileId: pid, url: url, title: title, time: nowMillis()), at: 0)
-        if state.history.count > 5000 { state.history.removeLast(state.history.count - 5000) }
-    }
-    /// Adds what was found in another browser's export. Stays on the device; duplicates in this Profile are skipped.
-    func importFromBrowser(_ r: BrowserImportResult, bookmarks: Bool, history: Bool, passwords: Bool) {
-        let pid = activeSpace.profileId
-        var haveBm = Set(state.bookmarks.filter { $0.profileId == pid }.map { $0.url })
-        let newBm = bookmarks ? r.bookmarks.filter { haveBm.insert($0.url).inserted } : []
-        var haveHist = Set(state.history.filter { $0.profileId == pid }.map { "\($0.url)|\($0.time / 60_000)" })
-        let newHist = history ? r.history.filter { haveHist.insert("\($0.url)|\($0.time / 60_000)").inserted } : []
-        state.bookmarks += newBm
-        if !newHist.isEmpty { state.history = Array((state.history + newHist).sorted { $0.time > $1.time }.prefix(5000)) }
-        var pw = 0
-        if passwords {
-            let have = Set(Vault.all().map { $0.origin + "|" + $0.username })
-            for c in r.passwords where !have.contains(c.origin + "|" + c.username) { saveCredential(c); pw += 1 }
-        }
-        banner = "Imported \(newBm.count) bookmarks, \(newHist.count) history entries and \(pw) passwords."
+        if state.history.count > 2000 { state.history.removeLast(state.history.count - 2000) }
     }
     func clearHistory(since: Int64?) { let pid = activeSpace.profileId; state.history.removeAll { $0.profileId == pid && (since == nil || $0.time >= since!) } }
 
