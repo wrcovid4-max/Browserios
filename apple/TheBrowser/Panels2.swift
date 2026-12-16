@@ -92,20 +92,31 @@ struct BookmarksSettingsView: View {
 struct HistorySettingsView: View {
     @EnvironmentObject var store: BrowserStore
     @State private var q = ""
+    private static let dayFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEE, d MMM yyyy"; return f }()
     var body: some View {
         let pid = store.activeSpace.profileId
-        let list = store.state.history.filter { $0.profileId == pid && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q) || $0.url.localizedCaseInsensitiveContains(q)) }.prefix(300)
-        Form {
+        let list = Array(store.state.history.filter { $0.profileId == pid && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q) || $0.url.localizedCaseInsensitiveContains(q)) }.prefix(300))
+        let cal = Calendar.current
+        let days = Dictionary(grouping: list) { cal.startOfDay(for: Date(timeIntervalSince1970: Double($0.time) / 1000)) }.keys.sorted(by: >)
+        // List (not Form) builds rows only as they scroll into view, so long histories stay smooth.
+        List {
             Section {
                 TextField("Search history", text: $q)
                 HStack { Button("Last hour") { store.clearHistory(since: nowMillis() - 3_600_000) }; Button("24 hours") { store.clearHistory(since: nowMillis() - 86_400_000) }; Button("7 days") { store.clearHistory(since: nowMillis() - 7 * 86_400_000) }; Button("All", role: .destructive) { store.clearHistory(since: nil) } }
                 Text("Private tabs are never recorded.").font(.caption2)
             }
-            ForEach(Array(list)) { h in
-                VStack(alignment: .leading) { Text(h.title.isEmpty ? h.url : h.title).lineLimit(1); Text(h.url).font(.caption).foregroundColor(.secondary).lineLimit(1) }
-                    .onTapGesture { store.settingsSection = nil; store.navigate(h.url, inNewTab: true) }
-            }.onDelete { idx in let ids = idx.map { Array(list)[$0].id }; store.state.history.removeAll { ids.contains($0.id) } }
-        }.formStyle(.grouped).navigationTitle("History")
+            ForEach(days, id: \.self) { day in
+                let entries = list.filter { cal.isDate(Date(timeIntervalSince1970: Double($0.time) / 1000), inSameDayAs: day) }
+                let title: String = cal.isDateInToday(day) ? "Today" : (cal.isDateInYesterday(day) ? "Yesterday" : Self.dayFmt.string(from: day))
+                Section(title) {
+                    ForEach(entries) { h in
+                        VStack(alignment: .leading) { Text(h.title.isEmpty ? h.url : h.title).lineLimit(1); Text(h.url).font(.caption).foregroundColor(.secondary).lineLimit(1) }
+                            .contentShape(Rectangle())
+                            .onTapGesture { store.settingsSection = nil; store.navigate(h.url, inNewTab: true) }
+                    }.onDelete { idx in let ids = idx.map { entries[$0].id }; store.state.history.removeAll { ids.contains($0.id) } }
+                }
+            }
+        }.navigationTitle("History")
     }
 }
 
