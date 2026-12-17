@@ -341,9 +341,24 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         refreshPageColor()
     }
 
-    /// Reads the page's colour on this device (no network). Does nothing unless the search bar style needs it.
+    /// Reads the colour at the edge of the page the search bar sits against, from the pixels actually on screen (works for gradients and
+    /// pages with no theme-color). Falls back to the page's own colour. Never leaves the device; does nothing unless the style needs it.
     func refreshPageColor() {
-        guard BrowserStore.shared.state.settings.searchBarStyle == "compact_color" else { if pageColor != nil { pageColor = nil }; return }
+        let settings = BrowserStore.shared.state.settings
+        guard settings.searchBarStyle == "compact_color" else { if pageColor != nil { pageColor = nil }; return }
+        let bottom = settings.searchBarPosition == "bottom"
+        let cfg = WKSnapshotConfiguration(); cfg.snapshotWidth = 48
+        webView.takeSnapshot(with: cfg) { [weak self] image, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let image, let c = WebSession.edgeColor(image, bottom: bottom) {
+                    self.pageColor = Color(red: c.r, green: c.g, blue: c.b); self.pageIsLight = CSSColor.isLight(c)
+                } else { self.refreshPageColorFromCSS() }
+            }
+        }
+    }
+
+    private func refreshPageColorFromCSS() {
         webView.evaluateJavaScript(ShieldScripts.pageColorScript) { [weak self] result, _ in
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -352,6 +367,36 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             }
         }
     }
+
+    /// Average colour of the thin band along the top or bottom edge of a snapshot.
+    static func edgeColor(_ image: PlatformImage, bottom: Bool) -> (r: Double, g: Double, b: Double)? {
+        #if canImport(UIKit)
+        guard let cg = image.cgImage else { return nil }
+        #else
+        var rect = CGRect(origin: .zero, size: image.size)
+        guard let cg = image.cgImage(forProposedRect: &rect, context: nil, hints: nil) else { return nil }
+        #endif
+        let w = cg.width, h = cg.height
+        guard w > 0, h > 1 else { return nil }
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = px.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return nil }
+        let band = max(2, Int(Double(h) * 0.04))
+        let rows = bottom ? Array((h - band)..<h) : Array(0..<band)   // the first row of the bitmap is the top of the picture
+        var r = 0.0, g = 0.0, b = 0.0, n = 0.0
+        for y in rows { for x in 0..<w {
+            let i = (y * w + x) * 4
+            r += Double(px[i]); g += Double(px[i + 1]); b += Double(px[i + 2]); n += 1
+        } }
+        guard n > 0 else { return nil }
+        return (r / n / 255, g / n / 255, b / n / 255)
+    }
+
 
     // MARK: WKDownloadDelegate (destination + completion are handled by DownloadCenter via the delegate hooks below)
     var downloadDestination: ((WKDownload, String, @escaping (URL?) -> Void) -> Void)?

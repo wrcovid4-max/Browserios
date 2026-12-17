@@ -83,9 +83,11 @@ struct ContentView: View {
             Button("Download anyway", role: .destructive) { w.proceed() }
             Button("Cancel", role: .cancel) { w.cancel() }
         } message: { w in Text(w.fileName + "\n" + w.findings.map { "• \($0)" }.joined(separator: "\n") + "\nTheBrowser can't scan the file's contents.") }
+        .animation(.spring(response: 0.45, dampingFraction: 0.6), value: store.banner)
         .overlay(alignment: .bottom) {
             if let b = store.banner {
                 Text(b).padding(.horizontal, 16).padding(.vertical, 10).glassCapsule().padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .scale(scale: 0.8)).combined(with: .opacity))
                     .task(id: b) { try? await Task.sleep(nanoseconds: 3_000_000_000); if store.banner == b { store.banner = nil } }
             }
         }
@@ -294,6 +296,9 @@ struct DetailView: View {
     @EnvironmentObject var store: BrowserStore
     @Environment(\.openWindow) private var openWindow
     @State private var pdfPicking = false
+    /// Compact search bar: the toolbar keeps only the buttons chosen in Settings → Appearance (the menu always stays).
+    private var compact: Bool { store.state.settings.searchBarStyle != "standard" }
+    private func shows(_ id: String) -> Bool { !compact || store.state.settings.compactBarButtons.contains(id) }
 
     var body: some View {
         ZStack {
@@ -313,17 +318,20 @@ struct DetailView: View {
         .fileImporter(isPresented: $pdfPicking, allowedContentTypes: [.pdf]) { r in if case .success(let u) = r { store.openPDFFile(u) } }
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
-                Button { store.goHome() } label: { Image(systemName: "house") }
-                    .accessibilityLabel("Home")
-                NavButtons()
+                Group {
+                    if shows("home") { Button { store.goHome() } label: { Image(systemName: "house") }.accessibilityLabel("Home") }
+                    if shows("back") || shows("forward") { NavButtons() }
+                }.buttonStyle(SpringButtonStyle())
             }
             ToolbarItem(placement: .principal) { if store.state.settings.searchBarPosition != "bottom" { AddressPill() } }
             ToolbarItemGroup(placement: .primaryAction) {
-                if let l = store.netSpeed.label { Button { store.netSpeed.retest(store.state.settings.netSpeed) } label: { Text(l).font(.caption2) } }
-                if store.canFill(store.activeTab) { Button { store.fillCurrentPage() } label: { Image(systemName: "key.fill") } }
-                Button { store.captureThumbs(); store.tabSwitcherOpen = true } label: { Image(systemName: "square.on.square") }
-                Button { store.toggleBookmark() } label: { Image(systemName: "star") }.keyboardShortcut("d", modifiers: .command)
-                Button { store.geminiOpen.toggle() } label: { Text("✦") }
+                Group {
+                    if !compact, let l = store.netSpeed.label { Button { store.netSpeed.retest(store.state.settings.netSpeed) } label: { Text(l).font(.caption2) } }
+                    if !compact, store.canFill(store.activeTab) { Button { store.fillCurrentPage() } label: { Image(systemName: "key.fill") } }
+                    if shows("tabs") { Button { store.captureThumbs(); store.tabSwitcherOpen = true } label: { Image(systemName: "square.on.square") } }
+                    if shows("bookmark") { Button { store.toggleBookmark() } label: { Image(systemName: "star") }.keyboardShortcut("d", modifiers: .command) }
+                    if !compact { Button { store.geminiOpen.toggle() } label: { Text("✦") } }
+                }.buttonStyle(SpringButtonStyle())
                 Menu {
                     Button("Open PDF…") { pdfPicking = true }
                     Button("Reader view") { store.openReader() }
@@ -394,7 +402,12 @@ struct AddressPill: View {
     struct Host: View {
         @ObservedObject var session: WebSession
         let atBottom: Bool
-        var body: some View { Pill(color: session.pageColor, light: session.pageIsLight, atBottom: atBottom) }
+        @EnvironmentObject var store: BrowserStore
+        private let tick = Timer.publish(every: 2.5, on: .main, in: .common).autoconnect()
+        var body: some View {
+            Pill(color: session.pageColor, light: session.pageIsLight, atBottom: atBottom)
+                .onReceive(tick) { _ in if store.state.settings.searchBarStyle == "compact_color" { session.refreshPageColor() } }   // follow the page as it scrolls or repaints
+        }
     }
 
     struct Pill: View {
@@ -426,6 +439,7 @@ struct AddressPill: View {
             }
             .padding(.vertical, compact ? 3 : 6).padding(.horizontal, compact ? 10 : 12)
             .pillBackground(tint)
+            .shadow(color: .black.opacity(compact ? 0.28 : 0), radius: compact ? 7 : 0, y: compact ? 2 : 0)   // compact = a floating oval
         }
         private func addressText(compact: Bool) -> String {
             guard let url = store.activeTab.flatMap({ $0.url.isEmpty ? nil : $0.url }) else { return "Search" }

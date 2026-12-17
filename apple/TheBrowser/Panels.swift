@@ -296,7 +296,7 @@ struct PermissionsCentreView: View {
                         Text("\(Date(timeIntervalSince1970: Double(e.time) / 1000).formatted(date: .abbreviated, time: .shortened)) · \(e.origin.replacingOccurrences(of: "https://", with: "")) · \(PermissionKinds.of(e.kind)?.label ?? e.kind) · \(e.decision) (\(e.source))").font(.caption)
                     }
                 }
-            }.formStyle(.grouped)
+            }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle())
         }.navigationTitle("Permissions")
     }
 }
@@ -356,7 +356,7 @@ struct PasswordsView: View {
                 }
             }
         }
-        .formStyle(.grouped).navigationTitle("Passwords")
+        .formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Passwords")
         .fileExporter(isPresented: $exporting, document: TextDocument(exportText), contentType: .commaSeparatedText, defaultFilename: "thebrowser-passwords") { _ in store.banner = pass.isEmpty ? "Exported as PLAIN TEXT: delete the file after use." : "Exported (encrypted)." }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText]) { r in
             guard case .success(let u) = r, u.startAccessingSecurityScopedResource() else { return }

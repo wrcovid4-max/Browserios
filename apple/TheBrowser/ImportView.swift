@@ -100,7 +100,7 @@ struct ImportSettingsView: View {
             pickSection
             if let r = result { reviewSection(r) }
         }
-        .formStyle(.grouped)
+        .formStyle(.grouped).buttonStyle(SpringRowButtonStyle())
         .navigationTitle("Import from another browser")
         .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.item], allowsMultipleSelection: true) { res in
             if case .success(let urls) = res { handle(urls) }

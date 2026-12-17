@@ -17,7 +17,7 @@ struct SpacesSettingsView: View {
                     Button("Delete Space", role: .destructive) { store.deleteSpace(sp.id) }
                 }
             }
-        }.formStyle(.grouped).navigationTitle("Spaces")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Spaces")
     }
 }
 
@@ -35,7 +35,7 @@ struct ProfilesSettingsView: View {
                 }
             }
             Section("New Profile") { TextField("Name", text: $name); Button("Create") { store.createProfile(name: name); name = "" } }
-        }.formStyle(.grouped).navigationTitle("Profiles")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Profiles")
     }
 }
 
@@ -58,7 +58,7 @@ struct RoutingSettingsView: View {
                     HStack { Toggle("", isOn: $r.enabled).labelsHidden(); VStack(alignment: .leading) { Text(r.pattern); Text(r.exception ? "Exception: never routed" : "→ \(store.state.spaces.first { $0.id == r.spaceId }?.name ?? "?")").font(.caption).foregroundColor(.secondary) } }
                 }.onDelete { store.state.rules.remove(atOffsets: $0) }
             }
-        }.formStyle(.grouped).navigationTitle("Air Traffic Control")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Air Traffic Control")
     }
 }
 
@@ -78,7 +78,7 @@ struct BookmarksSettingsView: View {
                     if !b.folder.isEmpty { Text("📁 \(b.folder)").font(.caption2) }
                 }.onTapGesture { store.settingsSection = nil; store.navigate(b.url, inNewTab: true) }
             }.onDelete { idx in let ids = idx.map { list[$0].id }; store.state.bookmarks.removeAll { ids.contains($0.id) } }
-        }.formStyle(.grouped).navigationTitle("Bookmarks")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Bookmarks")
         .fileExporter(isPresented: $exporting, document: TextDocument(BookmarksIO.export(store.state.bookmarks.filter { $0.profileId == pid })), contentType: .html, defaultFilename: "thebrowser-bookmarks") { _ in }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.html, .plainText]) { r in
             guard case .success(let u) = r, u.startAccessingSecurityScopedResource() else { return }
@@ -112,6 +112,7 @@ struct HistorySettingsView: View {
                     ForEach(entries) { h in
                         VStack(alignment: .leading) { Text(h.title.isEmpty ? h.url : h.title).lineLimit(1); Text(h.url).font(.caption).foregroundColor(.secondary).lineLimit(1) }
                             .contentShape(Rectangle())
+                            .springAppear()
                             .onTapGesture { store.settingsSection = nil; store.navigate(h.url, inNewTab: true) }
                     }.onDelete { idx in let ids = idx.map { entries[$0].id }; store.state.history.removeAll { ids.contains($0.id) } }
                 }
@@ -149,7 +150,7 @@ struct DownloadsList: View {
                     }.buttonStyle(.borderless)
                 }
             }
-        }.formStyle(.grouped)
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle())
     }
 }
 
@@ -178,7 +179,7 @@ struct NotesSettingsView: View {
                     VStack(alignment: .leading) { Text(n.title); Text("\(n.clips.count) clips · \(n.body.prefix(60))").font(.caption).foregroundColor(.secondary).lineLimit(1) }.onTapGesture { editing = n.id }
                 }
             }
-        }.formStyle(.grouped).navigationTitle("Notes")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Notes")
     }
 }
 
@@ -192,7 +193,7 @@ struct ReadingSettingsView: View {
                 HStack { VStack(alignment: .leading) { Text(a.title).lineLimit(1); Text("\(a.wordCount) words · \(AirTrafficControl.host(of: a.url) ?? "")").font(.caption).foregroundColor(.secondary) }; Spacer(); Button(role: .destructive) { store.deleteSaved(a.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless) }
                     .onTapGesture { store.settingsSection = nil; store.openSaved(a.id) }
             }
-        }.formStyle(.grouped).navigationTitle("Reading list")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Reading list")
     }
 }
 
@@ -223,7 +224,7 @@ struct ExtensionsSettingsView: View {
                     HStack { if !e.granted { Button("Review & enable") { store.extensionToApprove = e } }; Button("Remove", role: .destructive) { store.removeExtension(e.id) } }
                 }
             }
-        }.formStyle(.grouped).navigationTitle("Extensions")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Extensions")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in if case .success(let u) = r { store.installExtension(folder: u) } }
     }
 }
@@ -252,7 +253,7 @@ struct PrivacySettingsView: View {
                 Text("Encrypted DNS is a system setting on Apple platforms (a DNS settings profile or your router). WKWebView can't set it per app.").font(.footnote)
             }
             Section("Little windows") { Toggle("Open links from other apps in a Little window", isOn: $store.state.settings.littleWindowForExternal) }
-        }.formStyle(.grouped).navigationTitle("Privacy")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Privacy")
     }
 }
 
@@ -263,7 +264,7 @@ struct GeminiSettingsView: View {
             Section { Text(GeminiClient.credit).font(.footnote); Text("Hydrogen's Gemini AI is already set up. There is nothing to configure.").font(.footnote) }
             Section("Translate") { TextField("Translate to", text: $store.state.settings.translateTarget) }
             Section { Text("Page content from private tabs, passwords and form fields are never sent to Gemini. Anything else is sent only after you confirm a dialog listing exactly what will be shared.").font(.footnote) }
-        }.formStyle(.grouped).navigationTitle("Hydrogen AI")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Hydrogen AI")
     }
 }
 
@@ -288,7 +289,7 @@ struct SyncSettingsView: View {
                 HStack { Button("Export sync file") { exportText = store.exportSync(scope, passphrase: pass) ?? ""; exporting = true }; Button("Import & merge") { importing = true } }
                 if let status { Text(status).font(.footnote) }
             }
-        }.formStyle(.grouped).navigationTitle("Sync")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Sync")
         .fileExporter(isPresented: $exporting, document: TextDocument(exportText), contentType: .json, defaultFilename: "thebrowser-sync") { _ in status = "Exported." }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText]) { r in
             guard case .success(let u) = r, u.startAccessingSecurityScopedResource() else { return }
@@ -308,6 +309,6 @@ struct AboutView: View {
             Section("Limits on Apple platforms") {
                 Text("No per-request blocking counts, CNAME-cloaking detection or downloadable filter lists (WebKit accepts only compiled content rules). Certificate errors cannot be bypassed. Passkeys and default-browser features need entitlements from Apple. Web extensions need iOS 18.4 / macOS 15.4+ and run on WebKit's runtime, not Chrome's. See ASSESSMENT.md.").font(.footnote)
             }
-        }.formStyle(.grouped).navigationTitle("About")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("About")
     }
 }

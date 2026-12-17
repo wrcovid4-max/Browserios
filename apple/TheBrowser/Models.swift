@@ -167,6 +167,7 @@ struct Settings: Codable, Hashable {
     var funFacts = true       // "Did you know?" on the loading screen
     var progressBarColor = "default"   // page-loading bar: default (system accent) | #RRGGBB
     var searchBarPosition = "top"      // top | bottom
+    var compactBarButtons: [String] = ["back", "forward"]   // buttons kept in the toolbar when the search bar is compact: home, back, forward, tabs, bookmark
     var searchBarStyle = "standard"    // standard | compact (slim, no colour) | compact_color (slim, takes the page's colour)
 
     init() {}
@@ -202,12 +203,13 @@ struct Settings: Codable, Hashable {
         progressBarColor = try c.decodeIfPresent(String.self, forKey: .progressBarColor) ?? "default"
         searchBarPosition = try c.decodeIfPresent(String.self, forKey: .searchBarPosition) ?? "top"
         searchBarStyle = try c.decodeIfPresent(String.self, forKey: .searchBarStyle) ?? "standard"
+        compactBarButtons = try c.decodeIfPresent([String].self, forKey: .compactBarButtons) ?? ["back", "forward"]
     }
     enum Keys: String, CodingKey {
         case searchEngine, googleDefaultApplied, blockAiOverviews, geminiModel, translateTarget, sidebarCompact, trackingProtection, searchSuggestions
         case littleWindowForExternal, preferOnDeviceAI, readerFontPx, readerTheme, readerLineHeight, readerMarginPx
         case shield, netSpeed, theme, openPdfInViewer, privateAutoLock, passwordManager, neverSavePasswords, permissionDefaults, permissionExpiryHours, inactivityRevokeDays, searchToPage, funFacts
-        case progressBarColor, searchBarPosition, searchBarStyle
+        case progressBarColor, searchBarPosition, searchBarStyle, compactBarButtons
     }
 }
 

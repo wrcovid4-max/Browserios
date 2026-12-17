@@ -56,6 +56,18 @@ struct AppearanceSettingsView: View {
                 Picker("Position", selection: $store.state.settings.searchBarPosition) { Text("Top").tag("top"); Text("Bottom").tag("bottom") }.pickerStyle(.segmented)
                 Picker("Style", selection: $store.state.settings.searchBarStyle) { Text("Standard").tag("standard"); Text("Compact").tag("compact"); Text("Compact + page colour").tag("compact_color") }
                     .onChange(of: store.state.settings.searchBarStyle) { _, _ in store.activeSession?.refreshPageColor() }
+                if store.state.settings.searchBarStyle != "standard" {
+                    ForEach([("home", "Home"), ("back", "Back and forward"), ("tabs", "Tabs"), ("bookmark", "Bookmark star")], id: \.0) { item in
+                        Toggle(item.1, isOn: Binding(
+                            get: { store.state.settings.compactBarButtons.contains(item.0 == "back" ? "back" : item.0) },
+                            set: { on in
+                                var list = store.state.settings.compactBarButtons.filter { $0 != item.0 && !(item.0 == "back" && $0 == "forward") }
+                                if on { list.append(item.0); if item.0 == "back" { list.append("forward") } }
+                                store.state.settings.compactBarButtons = list
+                            }))
+                    }
+                    Text("Buttons kept beside the compact bar. The menu (…) always stays.").font(.caption2)
+                }
                 Text("Compact shows just the site name in a slim pill. With page colour, the pill takes the colour of the website you are on; that colour is read from the page on this device only.").font(.caption2)
             }
             Section("Loading bar colour") {
@@ -89,7 +101,7 @@ struct AppearanceSettingsView: View {
                 Button("Reset appearance", role: .destructive) { store.removeBackgroundImage(); store.state.settings.theme = ThemeSettings() }
             }
             Section { Text("On iOS/iPadOS/macOS 26+, system bars, sheets and sidebars use Liquid Glass and pick up your background automatically.").font(.caption2) }
-        }.formStyle(.grouped).navigationTitle("Appearance")
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Appearance")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.image]) { r in if case .success(let u) = r { store.setBackgroundImage(u) } }
     }
     private func swatches(_ list: [Int64], selected: Int64, _ pick: @escaping (Int64) -> Void) -> some View {
