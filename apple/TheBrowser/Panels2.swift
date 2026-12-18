@@ -26,7 +26,7 @@ struct ProfilesSettingsView: View {
     @State private var name = ""
     var body: some View {
         Form {
-            Section { Text("Each Profile has its own persistent WebKit data store: cookies, storage, caches and logins never mix.").font(.footnote) }
+            Section { Text("Each Profile keeps its own bookmarks, history and notes. On iOS 16 all Profiles share one set of cookies and logins; separate website data per Profile needs iOS 17.").font(.footnote) }
             ForEach(store.state.profiles) { p in
                 HStack {
                     VStack(alignment: .leading) { Text(p.name); Text("\(store.state.spaces.filter { $0.profileId == p.id }.count) Spaces").font(.caption).foregroundColor(.secondary) }
@@ -194,38 +194,6 @@ struct ReadingSettingsView: View {
                     .onTapGesture { store.settingsSection = nil; store.openSaved(a.id) }
             }
         }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Reading list")
-    }
-}
-
-struct ExtensionsSettingsView: View {
-    @EnvironmentObject var store: BrowserStore
-    @State private var picking = false
-    var body: some View {
-        Form {
-            Section {
-                Text("Web extensions run on WebKit's own extension runtime (iOS 18.4 / macOS 15.4 or later). Add an UNPACKED extension folder (manifest.json plus files). Nothing installs silently, it only runs on the sites you switch on, powerful permissions are denied, and it never runs in private tabs. Not every Chrome API exists in WebKit, tab/window APIs aren't provided by this build, and Chrome Web Store / Safari App Store installs aren't supported.").font(.footnote)
-                if !store.extensionsSupported { Text("This device's OS is too old for web extensions.").foregroundColor(.red).font(.footnote) }
-                Button("Add extension (folder)") { picking = true }.disabled(!store.extensionsSupported)
-            }
-            ForEach(store.state.extensions) { e in
-                Section("\(e.name) \(e.version)") {
-                    Toggle("Enabled", isOn: Binding(get: { e.enabled }, set: { _ in store.toggleExtension(e.id) })).disabled(!e.granted)
-                    Text("Publisher: \(e.publisher.isEmpty ? "not stated (self-declared, unverified)" : e.publisher)").font(.caption2)
-                    if !e.permissions.isEmpty { Text("Permissions: \(e.permissions.joined(separator: ", "))").font(.caption2) }
-                    if !e.findings.isEmpty { Text("Security checks (heuristic):").font(.caption2).foregroundColor(.red); ForEach(e.findings.prefix(8), id: \.self) { Text("• \($0)").font(.caption2) } }
-                    ForEach(e.hostPatterns, id: \.self) { p in
-                        let broad = ExtensionSecurity.isBroad(p)
-                        Toggle(p + (broad ? "  ⚠ every website" : ""), isOn: Binding(get: { e.allowedPatterns.contains(p) }, set: { on in
-                            if let i = store.state.extensions.firstIndex(where: { $0.id == e.id }) {
-                                if on { store.state.extensions[i].allowedPatterns.append(p) } else { store.state.extensions[i].allowedPatterns.removeAll { $0 == p } }
-                                store.approveExtension(e.id, patterns: store.state.extensions[i].allowedPatterns)
-                            } })).disabled(!e.granted).foregroundColor(broad ? .red : .primary)
-                    }
-                    HStack { if !e.granted { Button("Review & enable") { store.extensionToApprove = e } }; Button("Remove", role: .destructive) { store.removeExtension(e.id) } }
-                }
-            }
-        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Extensions")
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in if case .success(let u) = r { store.installExtension(folder: u) } }
     }
 }
 

@@ -10,7 +10,7 @@ struct HydrogenApp: App {
             ContentView()
                 .environmentObject(store)
                 .onOpenURL { url in handle(url) }
-                .onChange(of: phase) { _, new in if new == .background { store.appBackgrounded() } } // locks private tabs and the vault
+                .onChange(of: phase) { new in if new == .background { store.appBackgrounded() } } // locks private tabs and the vault
         }
         .commands {
             CommandGroup(replacing: .newItem) {

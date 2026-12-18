@@ -104,31 +104,3 @@ final class GeminiClient {
         return err["message"] as? String
     }
 }
-
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
-
-/// Optional private, on-device alternative (Apple Intelligence, Foundation Models, iOS/macOS 26+).
-/// Nothing leaves the device. The on-device context window is small, so long pages are truncated.
-enum OnDeviceAI {
-    static var isAvailable: Bool {
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
-            if case .available = SystemLanguageModel.default.availability { return true }
-        }
-        #endif
-        return false
-    }
-
-    static func respond(system: String, prompt: String) async throws -> String {
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
-            let session = LanguageModelSession(instructions: system)
-            let r = try await session.respond(to: String(prompt.prefix(9000)))
-            return r.content
-        }
-        #endif
-        throw GeminiError(message: "On-device model isn't available on this device.")
-    }
-}

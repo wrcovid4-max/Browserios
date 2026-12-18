@@ -32,10 +32,15 @@ enum CSV {
             i += 1
         }
         if !field.isEmpty || !row.isEmpty { row.append(field); rows.append(row) }
-        guard let head = rows.first?.map({ $0.lowercased() }), let iu = head.firstIndex(of: "url"), let ip = head.firstIndex(of: "password") else { return [] }
-        let iun = head.firstIndex(of: "username"), inote = head.firstIndex(of: "note")
+        // Header names differ between Chrome, Safari, Firefox, Edge, Bitwarden and 1Password exports.
+        guard let head = rows.first?.map({ $0.trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF} ")).lowercased() }) else { return [] }
+        func col(_ names: [String]) -> Int? { for n in names { if let i = head.firstIndex(of: n) { return i } }; return nil }
+        guard let iu = col(["url", "login_uri", "website", "origin", "hostname"]), let ip = col(["password", "login_password"]) else { return [] }
+        let iun = col(["username", "login_username", "user", "login"]), inote = col(["note", "notes"])
         return rows.dropFirst().compactMap { r in
-            guard r.count > max(iu, ip), let u = URL(string: r[iu]), let host = u.host, ["http", "https"].contains(u.scheme) else { return nil }
+            guard r.count > max(iu, ip) else { return nil }
+            let raw = r[iu].trimmingCharacters(in: .whitespaces)
+            guard let u = URL(string: raw.contains("://") ? raw : "https://" + raw), let host = u.host, ["http", "https"].contains(u.scheme) else { return nil }
             return Credential(id: UUID().uuidString, origin: "\(u.scheme!)://\(host)\(u.port.map { ":\($0)" } ?? "")", username: iun.flatMap { $0 < r.count ? r[$0] : nil } ?? "", password: r[ip], note: inote.flatMap { $0 < r.count ? r[$0] : nil } ?? "", created: nowMillis(), updated: nowMillis())
         }
     }
@@ -55,7 +60,7 @@ struct SettingsView: View {
         ("appearance", "Appearance", "paintpalette"), ("security", "Security & Privacy", "shield.lefthalf.filled"), ("spaces", "Spaces", "square.grid.2x2"), ("profiles", "Profiles", "person.2"),
         ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
         ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("import", "Import from another browser", "square.and.arrow.down"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
-        ("reading", "Reading list", "book"), ("extensions", "Extensions", "puzzlepiece.extension"), ("privacy", "Privacy", "eyeglasses"),
+        ("reading", "Reading list", "book"), ("privacy", "Privacy", "eyeglasses"),
         ("gemini", "Hydrogen AI", "sparkles"), ("dailynews", "Daily Hydrogen", "newspaper"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
     ]
     var body: some View {
@@ -89,7 +94,6 @@ struct SettingsView: View {
                 case "downloads": DownloadsSettingsView()
                 case "notes": NotesSettingsView()
                 case "reading": ReadingSettingsView()
-                case "extensions": ExtensionsSettingsView()
                 case "privacy": PrivacySettingsView()
                 case "gemini": GeminiSettingsView()
                 case "dailynews": DailyHydrogenSettingsView()
@@ -124,7 +128,6 @@ struct SettingsView: View {
         case "downloads": return "Review downloaded files and their status."
         case "notes": return "Keep research notes and clips associated with pages."
         case "reading": return "Save pages for offline reading and manage your reading list."
-        case "extensions": return "Review installed extensions and the site access each extension has been granted."
         case "privacy": return "Configure privacy protections, tracking controls and site-specific exceptions."
         case "gemini": return "Configure Gemini and review how page content is handled before anything is sent to the service."
         case "dailynews": return "Control the Daily Business News pop-up and newspaper, and add your own currencies to the exchange-rate list."
@@ -232,9 +235,6 @@ struct SecurityCentreView: View {
         out.append(CheckItem(title: "Secure DNS", status: .notChecked, detail: "Encrypted DNS is a system setting (a DNS profile or your network settings). The app can't read or change it."))
         let risky = s.permissions.filter { $0.mode == "allow" && $0.expiresAt == 0 && ["camera", "microphone"].contains($0.kind) }
         out.append(CheckItem(title: "Website permissions", status: risky.isEmpty ? .secure : .attention, detail: risky.isEmpty ? "No site has permanent camera or microphone access." : "\(risky.count) permanent grant(s)."))
-        let active = s.extensions.filter { $0.enabled }
-        let flagged = active.filter { $0.allowedPatterns.contains(where: ExtensionSecurity.isBroad) || !$0.findings.isEmpty }
-        out.append(CheckItem(title: "Extensions", status: store.extensionsSupported ? (flagged.isEmpty ? .secure : .attention) : .unsupported, detail: !store.extensionsSupported ? "Needs iOS 18.4 / macOS 15.4 or later." : active.isEmpty ? "No extensions enabled." : flagged.isEmpty ? "\(active.count) enabled, limited to the sites you approved." : "Needs review: " + flagged.map { $0.name }.joined(separator: ", ")))
         let creds = store.credentials
         let weak = creds?.filter { Vault.strength($0.password) <= 1 }.count
         let reused = creds.map { Dictionary(grouping: $0, by: { $0.password }).values.filter { $0.count > 1 }.flatMap { $0 }.count }

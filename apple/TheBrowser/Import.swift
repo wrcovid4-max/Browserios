@@ -14,10 +14,21 @@ struct BrowserImportResult {
 /// Reads what other browsers can export (Chrome, Safari, Arc, Dia, Firefox, Edge, Brave…) by looking inside each file:
 /// Netscape bookmark HTML, Chromium "Bookmarks" JSON, Firefox bookmark backups, Google Takeout / Safari history JSON,
 /// Arc's sidebar file and password CSV. Best effort: browsers change their export formats. Unknown files are reported, never guessed.
-/// ZIP files are not opened here: tap the ZIP in the Files app to unzip it, then pick the files inside.
+/// ZIP files are opened and each file inside is read the same way.
 enum BrowserImport {
     static func parse(name: String, data: Data, profileId: String) -> BrowserImportResult {
-        if data.starts(with: [0x50, 0x4B]) { return BrowserImportResult(notes: ["\(name) is a ZIP file. Open it in the Files app to unzip it, then choose the files inside."]) }
+        if data.starts(with: [0x50, 0x4B]) {
+            let wanted = ["json", "html", "htm", "csv", "txt"]
+            let files = MiniZip.entries(data, keep: { n in wanted.contains((n as NSString).pathExtension.lowercased()) })
+            var r = BrowserImportResult()
+            for f in files {
+                var sub = parse(name: (f.name as NSString).lastPathComponent, data: f.data, profileId: profileId)
+                if sub.isEmpty { sub.notes = [] }   // files inside a ZIP that are not bookmarks, history or passwords are skipped quietly
+                r.add(sub)
+            }
+            if r.isEmpty { r.notes.append("Nothing Hydrogen recognises was found inside \(name).") }
+            return r
+        }
         let text = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}")).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return BrowserImportResult(notes: ["\(name) is empty."]) }
         let upper = text.uppercased()

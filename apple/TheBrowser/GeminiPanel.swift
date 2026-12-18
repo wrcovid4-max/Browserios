@@ -38,8 +38,8 @@ struct GeminiPanel: View {
                         Color.clear.frame(height: 1).id("end")
                     }
                 }
-                .onChange(of: store.streaming) { _, _ in proxy.scrollTo("end") }
-                .onChange(of: store.messages.count) { _, _ in proxy.scrollTo("end") }
+                .onChange(of: store.streaming) { _ in proxy.scrollTo("end") }
+                .onChange(of: store.messages.count) { _ in proxy.scrollTo("end") }
             }
             HStack {
                 Toggle("Include page", isOn: $includePage).toggleStyle(.button).disabled(privateTab)

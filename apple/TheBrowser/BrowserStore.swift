@@ -40,7 +40,6 @@ final class BrowserStore: ObservableObject {
     @Published var pendingSend: PendingSend?
     @Published var permissionPrompt: PermissionPrompt?
     @Published var savePrompt: SavePromptInfo?
-    @Published var extensionToApprove: InstalledExtension?
     @Published var banner: String?
     @Published var privateLocked = false
     @Published var backgroundImage: PlatformImage?
@@ -66,7 +65,6 @@ final class BrowserStore: ObservableObject {
     private let shieldSeed = UUID().uuidString
     private var privatePerms: [String: String] = [:]
     private var vaultTimer: Task<Void, Never>?
-    private var extHost: AnyObject?
 
     let engineName = "WebKit · WKWebView"
 
@@ -87,7 +85,7 @@ final class BrowserStore: ObservableObject {
         maintainPermissions()
         netSpeed.apply(state.settings.netSpeed)
         loadBackgroundImage()
-        Task { await rebuildRules(); await loadExtensions() }
+        Task { await rebuildRules() }
     }
 
     // MARK: PDF
@@ -145,11 +143,11 @@ final class BrowserStore: ObservableObject {
     func tab(_ id: String) -> BrowserTab? { state.tabs.first { $0.id == id } }
 
     // MARK: engine sessions
-    /// Per-Profile persistent data stores (iOS 17 / macOS 14+); private tabs share one non-persistent store that is dropped when the last private tab closes.
+    /// Per-Profile persistent data stores (shared on iOS 16); private tabs share one non-persistent store that is dropped when the last private tab closes.
     func dataStore(for t: BrowserTab) -> WKWebsiteDataStore {
         if t.isPrivate { if privateStore == nil { privateStore = .nonPersistent() }; return privateStore! }
         let pid = state.spaces.first { $0.id == t.spaceId }?.profileId ?? "default"
-        if let p = state.profiles.first(where: { $0.id == pid }), let sid = p.dataStoreId, let uuid = UUID(uuidString: sid) { return WKWebsiteDataStore(forIdentifier: uuid) }
+        if let p = state.profiles.first(where: { $0.id == pid }), let sid = p.dataStoreId, let _ = UUID(uuidString: sid) { return .default() }   // iOS 16: separate per-Profile website data needs iOS 17, so Profiles share one store here
         return .default()
     }
 
@@ -172,7 +170,7 @@ final class BrowserStore: ObservableObject {
         }
         let pid = state.spaces.first { $0.id == t.spaceId }?.profileId ?? "default"
         let jsBlocked = Set(t.isPrivate ? [] : state.permissions.filter { $0.profileId == pid && $0.kind == "javascript" && $0.mode == "block" }.compactMap { URL(string: $0.origin)?.host })
-        return SessionContext(dataStore: dataStore(for: t), ruleList: ruleList, extensionController: t.isPrivate ? nil : extensionController,
+        return SessionContext(dataStore: dataStore(for: t), ruleList: ruleList, 
                               shield: eff, isPrivate: t.isPrivate, seed: shieldSeed + (t.isPrivate ? "private" : ""),
                               captureCredentials: state.settings.passwordManager && !t.isPrivate, jsBlockedHosts: jsBlocked, blockAiOverviews: state.settings.blockAiOverviews)
     }
@@ -326,14 +324,13 @@ final class BrowserStore: ObservableObject {
 
     func toggleGroup(_ id: String) { if let i = state.groups.firstIndex(where: { $0.id == id }) { state.groups[i].collapsed.toggle() } }
 
-    /// Isolated Profile = its own persistent WKWebsiteDataStore (iOS 17 / macOS 14+): cookies, storage and logins never mix.
+    /// Profiles share one WKWebsiteDataStore on iOS 16 (separate stores need iOS 17).
     func createProfile(name: String) {
         let p = Profile(id: UUID().uuidString, name: name.isEmpty ? "Profile" : name, dataStoreId: UUID().uuidString)
         state.profiles.append(p)
     }
     func deleteProfile(_ id: String) async {
         guard id != "default", !state.spaces.contains(where: { $0.profileId == id }) else { banner = "Move or delete the Spaces that use this Profile first."; return }
-        if let sid = state.profiles.first(where: { $0.id == id })?.dataStoreId, let u = UUID(uuidString: sid) { try? await WKWebsiteDataStore.remove(forIdentifier: u) }
         state.profiles.removeAll { $0.id == id }
         state.bookmarks.removeAll { $0.profileId == id }; state.history.removeAll { $0.profileId == id }; state.notes.removeAll { $0.profileId == id }
     }
@@ -578,41 +575,6 @@ final class BrowserStore: ObservableObject {
         }
     }
 
-    // MARK: extensions (WKWebExtension, iOS 18.4 / macOS 15.4+)
-    var extensionController: AnyObject? {
-        if #available(iOS 18.4, macOS 15.4, visionOS 2.4, *) { return host()?.controller }
-        return nil
-    }
-    @available(iOS 18.4, macOS 15.4, visionOS 2.4, *) private func host() -> ExtensionHost? {
-        if extHost == nil { extHost = ExtensionHost() }
-        return extHost as? ExtensionHost
-    }
-    var extensionsSupported: Bool { if #available(iOS 18.4, macOS 15.4, visionOS 2.4, *) { return true } else { return false } }
-
-    func loadExtensions() async { if #available(iOS 18.4, macOS 15.4, visionOS 2.4, *) { await host()?.reload(state.extensions) } }
-
-    func installExtension(folder: URL) {
-        guard #available(iOS 18.4, macOS 15.4, visionOS 2.4, *), let h = host() else { banner = "Web extensions need iOS 18.4 / macOS 15.4 or later."; return }
-        Task {
-            do { let e = try await h.install(from: folder); state.extensions.append(e); extensionToApprove = e }
-            catch { banner = "Couldn't install: \(error.localizedDescription)" }
-        }
-    }
-    func approveExtension(_ id: String, patterns: [String]) {
-        guard let i = state.extensions.firstIndex(where: { $0.id == id }) else { return }
-        state.extensions[i].allowedPatterns = patterns; state.extensions[i].granted = true; state.extensions[i].enabled = !patterns.isEmpty
-        extensionToApprove = nil
-        let e = state.extensions[i]
-        if #available(iOS 18.4, macOS 15.4, visionOS 2.4, *) { Task { if e.enabled { try? await host()?.enable(e) } else { host()?.disable(id) } } }
-        refreshShield()
-    }
-    func toggleExtension(_ id: String) {
-        guard let i = state.extensions.firstIndex(where: { $0.id == id }), state.extensions[i].granted else { return }
-        state.extensions[i].enabled.toggle()
-        let e = state.extensions[i]
-        if #available(iOS 18.4, macOS 15.4, visionOS 2.4, *) { Task { if e.enabled { try? await host()?.enable(e) } else { host()?.disable(id) } } }
-    }
-    func removeExtension(_ id: String) { if #available(iOS 18.4, macOS 15.4, visionOS 2.4, *) { host()?.remove(id) }; state.extensions.removeAll { $0.id == id } }
 
     // MARK: Gemini (nothing leaves the device until the user confirms; never for private tabs)
     func requestSend(prompt: String, page: Bool, selection: Bool) {
@@ -649,11 +611,9 @@ final class BrowserStore: ObservableObject {
         composed += prompt
         generating = true; geminiError = nil; streaming = ""
         let model = GeminiClient.builtInModel
-        let onDevice = false // users cannot switch AI provider; Gemini is built in
         geminiTask = Task {
             do {
-                if onDevice { streaming = try await OnDeviceAI.respond(system: GeminiClient.systemPrompt, prompt: composed) }
-                else { for try await chunk in gemini.stream(model: model, system: GeminiClient.systemPrompt, messages: history + [ChatMessage(role: "user", text: composed)]) { streaming += chunk } }
+                do { for try await chunk in gemini.stream(model: model, system: GeminiClient.systemPrompt, messages: history + [ChatMessage(role: "user", text: composed)]) { streaming += chunk } }
             } catch { geminiError = error.localizedDescription }
             if !streaming.isEmpty { messages.append(ChatMessage(role: "model", text: streaming)) }
             streaming = ""; generating = false

@@ -20,7 +20,6 @@ struct PermissionPromptInfo: Identifiable {
 struct SessionContext {
     var dataStore: WKWebsiteDataStore
     var ruleList: WKContentRuleList?
-    var extensionController: AnyObject?   // WKWebExtensionController (iOS 18.4 / macOS 15.4+); nil in private tabs
     var shield: ShieldSettings
     var isPrivate: Bool
     var seed: String
@@ -94,16 +93,12 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         #if os(iOS)
         config.allowsPictureInPictureMediaPlayback = true
         #endif
-        if #available(iOS 18.4, macOS 15.4, visionOS 2.4, *), let c = context.extensionController as? WKWebExtensionController {
-            config.webExtensionController = c
-        }
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
         bridge.session = self
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
-        if #available(iOS 16.4, macOS 13.3, *) { webView.isInspectable = true }
         observers = [
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.progress = w.estimatedProgress } },
             webView.observe(\.url, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.url = w.url?.absoluteString ?? "" } },

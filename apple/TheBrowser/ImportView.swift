@@ -14,7 +14,7 @@ struct ImportSettingsView: View {
     private func howTo(_ s: String) -> String {
         switch s {
         case "Chrome": return "Bookmarks: on a computer, open Chrome's Bookmark Manager, tap ⋮ and choose Export bookmarks. History: Google Takeout can export your Chrome history; choose the BrowserHistory file. Passwords: Google Password Manager → Settings → Export."
-        case "Safari": return "On a Mac, use File → Export → Bookmarks. Newer Safari also has File → Export Browsing Data to File, which makes a ZIP: unzip it in the Files app and choose the files inside. Passwords: in the Passwords app choose File → Export All Passwords."
+        case "Safari": return "On a Mac, use File → Export → Bookmarks. Newer Safari also has File → Export Browsing Data to File, which makes a ZIP you can choose here as it is. Passwords: in the Passwords app choose File → Export All Passwords."
         case "Arc": return "Hydrogen reads Arc's sidebar file, StorableSidebar.json (on a Mac, in Library/Application Support/Arc). Pinned and saved tabs come in as bookmarks. Best effort: Arc can change that file; history is not available from it."
         case "Dia": return "Dia is built on Chromium. If Dia offers a bookmarks export, choose that file. If not, export from the browser you used before Dia."
         case "Firefox": return "Bookmarks: Library → Bookmarks → Manage → Import and Backup → Export Bookmarks to HTML. Passwords: about:logins → ⋯ → Export Logins. Firefox has no history export."

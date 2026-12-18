@@ -1,27 +1,21 @@
 import SwiftUI
 import WebKit
 
-// MARK: - Liquid Glass (iOS/iPadOS/macOS 26+ SDKs; Material fallback on 17/14)
+// MARK: - Floating-control backgrounds (blur materials; works on iOS 16)
 
 extension View {
-    /// System bars, sheets and sidebars pick up Liquid Glass automatically when built with the 26/27 SDK.
-    /// These helpers add it to our own floating controls and fall back to a blur material on older OS versions.
     @ViewBuilder func glassCapsule(tint: Color? = nil) -> some View {
-        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
-            if let tint { self.glassEffect(.regular.tint(tint), in: Capsule()) } else { self.glassEffect(.regular, in: Capsule()) }
-        } else { self.background(.ultraThinMaterial, in: Capsule()) }
+        if let tint { self.background(tint.opacity(0.35), in: Capsule()).background(.ultraThinMaterial, in: Capsule()) }
+        else { self.background(.ultraThinMaterial, in: Capsule()) }
     }
     @ViewBuilder func glassRounded(_ r: CGFloat = 16) -> some View {
-        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) { self.glassEffect(.regular, in: RoundedRectangle(cornerRadius: r)) }
-        else { self.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: r)) }
+        self.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: r))
     }
 }
 
 struct GlassGroup<Content: View>: View {
     @ViewBuilder var content: () -> Content
-    var body: some View {
-        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) { GlassEffectContainer(spacing: 10) { content() } } else { content() }
-    }
+    var body: some View { content() }
 }
 
 struct ContentView: View {
@@ -57,7 +51,6 @@ struct ContentView: View {
         .sheet(item: $store.reader) { ReaderView(article: $0) }
         .sheet(item: $store.pdf) { PDFEditorView(payload: $0) }
         .sheet(item: $store.permissionPrompt) { PermissionSheet(prompt: $0) }
-        .sheet(item: $store.extensionToApprove) { ExtensionApprovalView(ext: $0) }
         .alert("Air Traffic Control", isPresented: Binding(get: { store.routePrompt != nil }, set: { if !$0 { store.routePrompt = nil } }), presenting: store.routePrompt) { p in
             Button("Switch to \(p.target.name)") { store.resolveRoute("target") }
             Button("Open here") { store.resolveRoute("here") }
@@ -546,7 +539,7 @@ struct SiteInfoView: View {
                         if rules.isEmpty { Text("No saved permissions. Camera and microphone always ask first.").font(.footnote) }
                         ForEach(rules, id: \.kind) { r in Text("\(PermissionKinds.of(r.kind)?.label ?? r.kind): \(r.mode)") }
                     }
-                    if t.isPrivate { Text("Private tab: extensions don't run and nothing is saved.").font(.footnote) }
+                    if t.isPrivate { Text("Private tab: nothing is saved.").font(.footnote) }
                     Button("Site settings & Security Centre") { dismiss(); store.settingsSection = "permissions" }
                 }
             }
@@ -572,40 +565,6 @@ struct PermissionSheet: View {
         }.padding(24).presentationDetents([.medium]).interactiveDismissDisabled()
     }
 }
-
-struct ExtensionApprovalView: View {
-    @EnvironmentObject var store: BrowserStore
-    @Environment(\.dismiss) private var dismiss
-    let ext: InstalledExtension
-    @State private var chosen = Set<String>()
-    @State private var ack = false
-    var body: some View {
-        NavigationStack {
-            List {
-                Section { Text("Version \(ext.version) · Publisher: \(ext.publisher.isEmpty ? "not stated (self-declared, unverified)" : ext.publisher)").font(.footnote) }
-                Section("Sites it may read and change") {
-                    ForEach(ext.hostPatterns, id: \.self) { p in
-                        let broad = ExtensionSecurity.isBroad(p)
-                        Toggle(p + (broad ? "  ⚠ every website" : ""), isOn: Binding(get: { chosen.contains(p) }, set: { on in if on { if !broad || ack { chosen.insert(p) } else { store.banner = "Tick the warning box first." } } else { chosen.remove(p) } }))
-                            .foregroundColor(broad ? .red : .primary)
-                    }
-                    if ext.hostPatterns.contains(where: ExtensionSecurity.isBroad) { Toggle("I understand “all websites” lets it read everything I see and type on every page.", isOn: $ack).font(.footnote).foregroundColor(.red) }
-                }
-                if !ext.permissions.isEmpty { Section("Requested permissions") { Text(ext.permissions.joined(separator: ", ")).font(.footnote); Text("Powerful ones (\(ExtensionSecurity.powerful.sorted().prefix(5).joined(separator: ", "))…) are denied by default.").font(.caption2) } }
-                if !ext.findings.isEmpty { Section("Security checks (heuristic, not a malware scan)") { ForEach(ext.findings, id: \.self) { Text("• \($0)").font(.footnote) } } }
-                Section { Text("WebKit runs the extension. Not every Chrome API exists in WebKit; tab/window APIs aren't provided by this build. It never runs in private tabs.").font(.caption2) }
-            }
-            .navigationTitle("Enable \(ext.name)?")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(ext.granted ? "Cancel" : "Remove") { if !ext.granted { store.removeExtension(ext.id) }; store.extensionToApprove = nil } }
-                ToolbarItem(placement: .confirmationAction) { Button("Enable") { store.approveExtension(ext.id, patterns: Array(chosen)) }.disabled(chosen.isEmpty) }
-            }
-            .onAppear { chosen = Set(ext.hostPatterns.filter { !ExtensionSecurity.isBroad($0) }) }
-        }.frame(minWidth: 420, minHeight: 520)
-    }
-}
-
-// MARK: - Command bar + tab switcher
 
 struct CommandBarView: View {
     @EnvironmentObject var store: BrowserStore
@@ -643,7 +602,7 @@ struct CommandBarView: View {
         VStack(spacing: 8) {
             TextField("Search, enter address, or type a command", text: $q)
                 .textFieldStyle(.roundedBorder).focused($focused).onSubmit { items.first?.run() }
-                .onChange(of: q) { _, new in Task { suggestions = store.state.settings.searchSuggestions ? await UrlResolver.suggestions(new, engine: store.state.settings.searchEngine) : [] } }
+                .onChange(of: q) { new in Task { suggestions = store.state.settings.searchSuggestions ? await UrlResolver.suggestions(new, engine: store.state.settings.searchEngine) : [] } }
                 #if canImport(UIKit)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.webSearch)
                 #endif
@@ -693,7 +652,7 @@ struct TabSwitcherView: View {
 /// Little-Arc-style lightweight window (separate scene: floats on iPadOS 26 windowing and on macOS).
 struct LittleWindowView: View {
     let url: String
-    @StateObject private var session = WebSession(context: SessionContext(dataStore: .default(), ruleList: nil, extensionController: nil, shield: BrowserStore.shared.state.settings.shield, isPrivate: false, seed: UUID().uuidString, captureCredentials: false))
+    @StateObject private var session = WebSession(context: SessionContext(dataStore: .default(), ruleList: nil, shield: BrowserStore.shared.state.settings.shield, isPrivate: false, seed: UUID().uuidString, captureCredentials: false))
     @Environment(\.openURL) private var openURL
     var body: some View {
         VStack(spacing: 0) {
