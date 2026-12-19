@@ -7,19 +7,25 @@ private struct Story: Identifiable {
     let group: String, section: String, headline: String, summary: String, source: String, url: String
 }
 
-private let editionNote = "Test edition: headlines are placeholders refreshed with each app update."
+private let editionNote = "Edition of 18 December 2026. Headlines are refreshed with each app update; the other sections are older."
 
 private let stories: [Story] = [
-    Story(group: "TOP STORIES", section: "GULF", headline: "Second strike hits Riyadh's King Khalid airport in two days",
-          summary: "A projectile hit the international airport on Sunday, days after Houthi strikes that killed people in the Saudi capital.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
-    Story(group: "TOP STORIES", section: "DEFENCE", headline: "NATO commander warns alliance would hit back 'anything and everything' if attacked",
-          summary: "General Alexus Grynkewich spoke at the Warsaw Security Forum on Monday.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
-    Story(group: "TOP STORIES", section: "MIDDLE EAST", headline: "Iran offers to broker talks between Saudi Arabia and Yemen's Houthis",
-          summary: "Tehran made the offer on Sunday; analysts ask what it stands to gain.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
-    Story(group: "TOP STORIES", section: "CHINA", headline: "Earthquake in northwest China kills at least 61",
-          summary: "A magnitude 5.8 quake struck Gansu province, injuring more than 100 and damaging thousands of homes, state media reported.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
-    Story(group: "TOP STORIES", section: "DIPLOMACY", headline: "Trump hosts G20 leaders' summit in Miami amid controversy over excluded countries",
-          summary: "World leaders gather as global conflicts loom large over the agenda.", source: "Al Jazeera", url: "https://www.aljazeera.com/"),
+    Story(group: "TOP STORIES", section: "MIDDLE EAST", headline: "Iran strikes eight ships in the Strait of Hormuz in a single day",
+        summary: "Six were tankers; Iran says attacks will continue until the US agrees to a deal that ends the war, per a roundup of Thursday's events.", source: "Havana Times", url: "https://havanatimes.org/news/international-news-briefs-for-friday-december-18-2026/"),
+    Story(group: "TOP STORIES", section: "LEBANON", headline: "UN Security Council sets out UNIFIL peacekeepers' withdrawal from Lebanon during 2027",
+        summary: "The 15-member council voted for terms proposed by France after talks with the US and others, ending nearly five decades of the mission.", source: "Reuters via Yahoo News", url: "https://www.yahoo.com/news/world/articles/latest-news-bulletin-december-18th-170026246.html"),
+    Story(group: "TOP STORIES", section: "US POLITICS", headline: "Congress overrides Trump's veto of the Epstein files bill",
+        summary: "The Senate vote was 98-1; the Justice Department says it will ask courts to block enforcement.", source: "Anadolu Agency", url: "https://aa.com.tr/en/world/morning-briefing-dec-18-2026/4163354"),
+    Story(group: "TOP STORIES", section: "JAPAN", headline: "Japan says it will prepare military, industry and society for prolonged conflict",
+        summary: "A new national security strategy calls for spending above ¥66.3 trillion over five years, drawing lessons from the war in Ukraine.", source: "Reuters via Yahoo News", url: "https://sg.news.yahoo.com/latest-news-bulletin-december-18th-110015430.html"),
+    Story(group: "TOP STORIES", section: "UKRAINE", headline: "Ukrainian missiles strike the bridge linking occupied Crimea to Russia",
+        summary: "The Crimean Bridge was targeted again, with three people reported killed in a strike on occupied territory.", source: "Morning Star / Euronews", url: "https://morningstaronline.co.uk/article/world-brief-december-18"),
+    Story(group: "TOP STORIES", section: "EUROPE", headline: "Hungary lifts its veto on Ukraine's EU accession",
+        summary: "Euronews analysis says Moldova may be the real winner of the move.", source: "Euronews", url: "https://www.euronews.com/video/2026/12/18/latest-news-bulletin-december-18th-2026-evening"),
+    Story(group: "TOP STORIES", section: "PHILIPPINES", headline: "Philippine Senate convicts Vice President Sara Duterte in impeachment trial",
+        summary: "The case concerned unexplained wealth.", source: "Anadolu Agency", url: "https://aa.com.tr/en/world/morning-briefing-dec-18-2026/4163354"),
+    Story(group: "TOP STORIES", section: "MIGRATION", headline: "At least 15 die in refugee shipwreck off an Italian island",
+        summary: "Deaths in the central Mediterranean have reached 1,180 so far in 2026.", source: "Morning Star", url: "https://morningstaronline.co.uk/article/world-brief-december-18"),
     Story(group: "TECHNOLOGY", section: "SOCIAL MEDIA", headline: "Instagram, Facebook, WhatsApp and Meta's AI agent Muse hit by outage",
           summary: "Thousands of US users reported problems; Meta said it was working to restore service as quickly as possible.", source: "Reuters", url: "https://www.reuters.com/technology/"),
     Story(group: "TECHNOLOGY", section: "AI", headline: "South Korea unveils free, government-backed AI service",
