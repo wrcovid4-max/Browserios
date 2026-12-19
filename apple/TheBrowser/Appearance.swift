@@ -70,6 +70,19 @@ struct AppearanceSettingsView: View {
                 }
                 Text("Compact shows just the site name in a slim pill. With page colour, the pill takes the colour of the website you are on; that colour is read from the page on this device only.").font(.caption2)
             }
+            Section("Loading indicator") {
+                Picker("Style", selection: $store.state.settings.progressStyle) { Text("Wavy bar").tag("bar"); Text("Circle on loading screen").tag("circle") }
+                Text("Circle draws a wavy circle around the logo and the fun fact on the loading screen. The bar still shows for loads that have no loading screen.").font(.caption2)
+            }
+            Section("Default page zoom") {
+                HStack {
+                    Slider(value: Binding(get: { Double(store.state.settings.defaultZoom) }, set: { store.state.settings.defaultZoom = Int($0) }), in: 50...200, step: 5,
+                           onEditingChanged: { editing in if !editing { store.refreshShield() } })
+                    Text("\(store.state.settings.defaultZoom)%").frame(width: 56, alignment: .trailing).monospacedDigit()
+                }
+                Button("Reset to 100%") { store.state.settings.defaultZoom = 100; store.refreshShield() }
+                Text("Makes text bigger or smaller on every website, from 50% to 200%. Applies to open pages as well.").font(.caption2)
+            }
             Section("Loading bar colour") {
                 let cur = store.state.settings.progressBarColor
                 ScrollView(.horizontal) { HStack {

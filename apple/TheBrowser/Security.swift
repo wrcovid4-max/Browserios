@@ -176,6 +176,12 @@ enum ShieldScripts {
         return "(function(){try{var off=[\(off)];if(off.indexOf(location.hostname)>=0)return;Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true;},configurable:true});}catch(e){}})();"
     }
 
+    /// Default text zoom for every site (percent). Runs at page start and again once the page has been parsed.
+    static func zoomScript(_ percent: Int) -> String {
+        let p = min(max(percent, 50), 300)
+        return "(function(){function f(){try{var e=document.documentElement;if(e){e.style.webkitTextSizeAdjust='\(p)%';e.style.textSizeAdjust='\(p)%';}}catch(x){}}f();document.addEventListener('DOMContentLoaded',f);})();"
+    }
+
     /// Reads the page's colour: the theme-color meta tag, else the page background. Returns "" when the page has none.
     static let pageColorScript = """
     (function(){try{var m=document.querySelector('meta[name="theme-color"]');var c=m&&m.content;var t=function(x){return !x||x==='transparent'||x==='rgba(0, 0, 0, 0)'};if(t(c)){c=getComputedStyle(document.body||document.documentElement).backgroundColor}if(t(c)){c=getComputedStyle(document.documentElement).backgroundColor}return t(c)?'':c}catch(e){return ''}})()

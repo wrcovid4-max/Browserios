@@ -26,6 +26,7 @@ struct SessionContext {
     var captureCredentials: Bool
     var jsBlockedHosts: Set<String> = []
     var blockAiOverviews = false
+    var textZoom = 100
 }
 
 private final class ScriptBridge: NSObject, WKScriptMessageHandler {
@@ -84,6 +85,7 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             // "Do not sell or share my data" works even when tracker blocking is off.
             config.userContentController.addUserScript(WKUserScript(source: ShieldScripts.gpcScript(context.shield), injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
+        if context.textZoom != 100 { config.userContentController.addUserScript(WKUserScript(source: ShieldScripts.zoomScript(context.textZoom), injectionTime: .atDocumentStart, forMainFrameOnly: false)) }
         if context.captureCredentials && !context.isPrivate {
             config.userContentController.addUserScript(WKUserScript(source: ShieldScripts.credentialScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -126,6 +128,9 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         } else if ctx.shield.gpc {
             ucc.addUserScript(WKUserScript(source: ShieldScripts.gpcScript(ctx.shield), injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
+        // Default zoom: for pages loaded from now on, and straight away for the page on screen.
+        ucc.addUserScript(WKUserScript(source: ShieldScripts.zoomScript(ctx.textZoom), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        webView.evaluateJavaScript(ShieldScripts.zoomScript(ctx.textZoom), completionHandler: nil)
         if ctx.captureCredentials && !ctx.isPrivate {
             ucc.addUserScript(WKUserScript(source: ShieldScripts.credentialScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }

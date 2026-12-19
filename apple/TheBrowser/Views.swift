@@ -354,18 +354,19 @@ struct WebDetail: View {
     let tab: BrowserTab
     var body: some View {
         let session = store.session(for: tab)
-        ProgressWrapper(session: session, tint: Color.fromSetting(store.state.settings.progressBarColor)) { WebViewHost(session: session) }.id(tab.id + tab.spaceId)
+        ProgressWrapper(session: session, hideBar: store.state.settings.progressStyle == "circle" && store.coverTabId == tab.id, tint: Color.fromSetting(store.state.settings.progressBarColor)) { WebViewHost(session: session) }.id(tab.id + tab.spaceId)
             .overlay { if store.coverTabId == tab.id { LoadingCoverView(session: session, tabId: tab.id) } }
     }
 }
 
 struct ProgressWrapper<Content: View>: View {
     @ObservedObject var session: WebSession
+    var hideBar = false      // the circle loading style draws on the loading screen instead
     var tint: Color? = nil   // Settings → Appearance → Loading bar colour (nil = system accent)
     @ViewBuilder var content: () -> Content
     var body: some View {
         VStack(spacing: 0) {
-            if session.progress < 1 { ProgressView(value: session.progress).progressViewStyle(.linear).tint(tint) }
+            if session.progress < 1 && !hideBar { ProgressView(value: session.progress).progressViewStyle(.linear).tint(tint) }
             content()
         }
     }

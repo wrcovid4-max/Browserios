@@ -172,7 +172,7 @@ final class BrowserStore: ObservableObject {
         let jsBlocked = Set(t.isPrivate ? [] : state.permissions.filter { $0.profileId == pid && $0.kind == "javascript" && $0.mode == "block" }.compactMap { URL(string: $0.origin)?.host })
         return SessionContext(dataStore: dataStore(for: t), ruleList: ruleList, 
                               shield: eff, isPrivate: t.isPrivate, seed: shieldSeed + (t.isPrivate ? "private" : ""),
-                              captureCredentials: state.settings.passwordManager && !t.isPrivate, jsBlockedHosts: jsBlocked, blockAiOverviews: state.settings.blockAiOverviews)
+                              captureCredentials: state.settings.passwordManager && !t.isPrivate, jsBlockedHosts: jsBlocked, blockAiOverviews: state.settings.blockAiOverviews, textZoom: state.settings.defaultZoom)
     }
 
     func refreshShield() {

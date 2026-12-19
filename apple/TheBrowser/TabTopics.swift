@@ -78,22 +78,36 @@ struct LoadingCoverView: View {
     let tabId: String
     @State private var fact = FunFacts.random()
     @State private var pulse = false
+    @State private var wave = 0.0
 
     var body: some View {
         ZStack {
             Rectangle().fill(.background)
-            VStack(spacing: 18) {
-                Image("HydrogenMark").resizable().scaledToFit().frame(width: 56, height: 56).opacity(pulse ? 1 : 0.45)
-                if store.state.settings.funFacts {
-                    VStack(spacing: 4) {
-                        Text("Did you know?").font(.subheadline.bold()).foregroundColor(.accentColor)
-                        Text(fact).font(.callout).multilineTextAlignment(.center).foregroundColor(.secondary)
-                    }.padding(.horizontal, 32)
+            let circle = store.state.settings.progressStyle == "circle"
+            let ringColor = Color.fromSetting(store.state.settings.progressBarColor) ?? Color.accentColor
+            ZStack {
+                // Circle style: a wavy circle runs around the logo and the fun fact.
+                if circle {
+                    WavyCircle(phase: wave).stroke(ringColor.opacity(0.18), style: StrokeStyle(lineWidth: 6, lineCap: .round)).frame(width: 300, height: 300)
+                    WavyCircle(phase: wave).trim(from: 0, to: CGFloat(min(max(session.progress, 0.04), 1))).stroke(ringColor, style: StrokeStyle(lineWidth: 6, lineCap: .round)).frame(width: 300, height: 300)
+                        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: session.progress)
                 }
+                VStack(spacing: circle ? 12 : 18) {
+                    Image("HydrogenMark").resizable().scaledToFit().frame(width: 56, height: 56).opacity(pulse ? 1 : 0.45)
+                    if store.state.settings.funFacts {
+                        VStack(spacing: 4) {
+                            Text("Did you know?").font(.subheadline.bold()).foregroundColor(.accentColor)
+                            Text(fact).font(circle ? .caption : .callout).multilineTextAlignment(.center).foregroundColor(.secondary).lineLimit(circle ? 6 : nil)
+                        }.padding(.horizontal, circle ? 0 : 32)
+                    }
+                }.frame(maxWidth: circle ? 210 : 360)
             }
         }
         .transition(.opacity)
-        .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { pulse = true } }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { pulse = true }
+            withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) { wave = 2 * Double.pi }
+        }
         .onChange(of: session.progress) { p in if p >= 0.45 { lift() } }
         .task { try? await Task.sleep(nanoseconds: 6_000_000_000); lift() } // safety net
     }
@@ -103,5 +117,28 @@ struct LoadingCoverView: View {
             try? await Task.sleep(nanoseconds: 350_000_000)
             withAnimation(.easeOut(duration: 0.3)) { if store.coverTabId == tabId { store.coverTabId = nil } }
         }
+    }
+}
+
+
+/// A circle with a gentle wave along its edge. The wave travels as [phase] animates; the arc can be trimmed to show progress.
+struct WavyCircle: Shape {
+    var phase: Double
+    var waves = 14
+    var amplitude: CGFloat = 4
+    var animatableData: Double { get { phase } set { phase = newValue } }
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let r = min(rect.width, rect.height) / 2 - amplitude
+        let steps = 240
+        for i in 0...steps {
+            let t = Double(i) / Double(steps)
+            let angle = t * 2 * Double.pi - Double.pi / 2
+            let rr = r + amplitude * CGFloat(sin(t * Double(waves) * 2 * Double.pi + phase))
+            let pt = CGPoint(x: c.x + rr * CGFloat(cos(angle)), y: c.y + rr * CGFloat(sin(angle)))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p
     }
 }
