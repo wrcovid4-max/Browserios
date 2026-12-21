@@ -28,6 +28,7 @@ final class DownloadCenter: ObservableObject {
     @Published var items: [DownloadEntry] = []
     @Published var warning: DownloadWarningInfo?
     var onRisky: (() -> Void)?
+    var onDone: ((Bool) -> Void)?   // true when the finished download was a private one
     private var observations: [UUID: NSKeyValueObservation] = [:]
 
     private var folder: URL {
@@ -87,6 +88,7 @@ final class DownloadCenter: ObservableObject {
                         $0.download = nil
                     }
                     self?.observations[id] = nil
+                    if error == nil { self?.onDone?(self?.items.first(where: { $0.id == id })?.isPrivate ?? false) }
                 }
             }
         }

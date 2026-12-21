@@ -170,6 +170,7 @@ struct Settings: Codable, Hashable {
     var progressStyle = "bar"          // bar | circle (wavy circle around the logo on the loading screen)
     var defaultZoom = 100              // percent text size on every website
     var compactBarButtons: [String] = ["back", "forward"]   // buttons kept in the toolbar when the search bar is compact: home, back, forward, tabs, bookmark
+    var features = FeatureSettings()   // tabs, privacy, search shortcuts, site appearance, reader, recaps, home menu, icons
     var searchBarStyle = "standard"    // standard | compact (slim, no colour) | compact_color (slim, takes the page's colour)
 
     init() {}
@@ -207,13 +208,14 @@ struct Settings: Codable, Hashable {
         searchBarStyle = try c.decodeIfPresent(String.self, forKey: .searchBarStyle) ?? "standard"
         progressStyle = try c.decodeIfPresent(String.self, forKey: .progressStyle) ?? "bar"
         defaultZoom = try c.decodeIfPresent(Int.self, forKey: .defaultZoom) ?? 100
+        features = (try? c.decodeIfPresent(FeatureSettings.self, forKey: .features)) ?? FeatureSettings()
         compactBarButtons = try c.decodeIfPresent([String].self, forKey: .compactBarButtons) ?? ["back", "forward"]
     }
     enum Keys: String, CodingKey {
         case searchEngine, googleDefaultApplied, blockAiOverviews, geminiModel, translateTarget, sidebarCompact, trackingProtection, searchSuggestions
         case littleWindowForExternal, preferOnDeviceAI, readerFontPx, readerTheme, readerLineHeight, readerMarginPx
         case shield, netSpeed, theme, openPdfInViewer, privateAutoLock, passwordManager, neverSavePasswords, permissionDefaults, permissionExpiryHours, inactivityRevokeDays, searchToPage, funFacts
-        case progressBarColor, searchBarPosition, searchBarStyle, compactBarButtons, progressStyle, defaultZoom
+        case progressBarColor, searchBarPosition, searchBarStyle, compactBarButtons, progressStyle, defaultZoom, features
     }
 }
 

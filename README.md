@@ -37,3 +37,10 @@ Pass `GEMINI_API_KEY`, `TWELVE_DATA_API_KEY` and `FX_API_KEY` as build settings 
 Without them the matching feature shows a "not set up in this build" message.
 
 The Gemini model (`gemini-3.7-flash`) is set in code (`GeminiClient.builtInModel`); users see a simple chat assistant with no provider, model or key settings.
+
+## Parity pass with Hydrogen for Android (status: WRITTEN, NOT COMPILED)
+No Xcode or Swift compiler was available, so these files were only syntax-checked (tree-sitter), never built. Expect compile fixes on the first Xcode build.
+
+Added: `Features.swift` (settings, privacy rules, site search shortcuts, website appearance CSS, reader Night/mono/justified, playback speed, Mini Player logic, tab and import helpers), `Recap.swift` + `RecapEngine.swift` + `Achievements.swift` (Hydrogen Weekly/Annual engine, 12 personalities, 34 badges, 10 awards; same JSON as Android), `RecapViews.swift` (story player, achievements, archive, share cards as PNG/text/copy with hide options, Home cards), `RecapNotifications.swift` (real scheduled local notifications, opt-in), `SharedSync.swift` (the shared versioned sync document, merge, conflicts), `FeaturesViews.swift` (settings screen). `BrowserStore` hooks record real events and apply privacy rules.
+
+Not done on iOS yet: Mini Player view (logic only), expandable address bar, Customise Home menu, App Icon page and alternate icons, grid/list tab switcher, per-site settings page, WidgetKit widgets, Shared-sync file UI, keyboard-shortcut sheet.

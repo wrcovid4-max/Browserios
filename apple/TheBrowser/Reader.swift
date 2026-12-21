@@ -58,6 +58,7 @@ enum Reader {
             switch s.readerTheme {
             case "dark": return ("#16161a", "#e6e6ea", "#9d8cff")
             case "sepia": return ("#f4ecd8", "#433422", "#8a4b08")
+            case "night": return ("#000000", "#b8b8bd", "#8fa2ff")   // true black, softened text
             default: return ("#ffffff", "#1c1c1e", "#4a3fd1")
             }
         }()
@@ -65,7 +66,7 @@ enum Reader {
         <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'">
         <style>
-        body{margin:0;padding:\(s.readerMarginPx)px;background:\(bg);color:\(fg);font:\(s.readerFontPx)px/\(s.readerLineHeight) Georgia,serif;max-width:42em;margin-left:auto;margin-right:auto;word-wrap:break-word}
+        body{margin:0;padding:\(s.readerMarginPx)px;background:\(bg);color:\(fg);font:\(s.readerFontPx)px/\(s.readerLineHeight) \(ReaderStyle.fontCss(s.features.readerFont));max-width:42em;margin-left:auto;margin-right:auto;word-wrap:break-word;\(ReaderStyle.justifyCss(s.features.readerJustify))}
         h1{font-size:1.5em;line-height:1.25}a{color:\(link)}img{max-width:100%;height:auto}
         .meta{opacity:.65;font:0.7em sans-serif;margin-bottom:1.2em}pre,code{white-space:pre-wrap}
         blockquote{border-left:3px solid \(link);margin-left:0;padding-left:1em;opacity:.9}
@@ -122,7 +123,7 @@ struct ReaderView: View {
                         Button { store.state.settings.readerFontPx = min(32, s.readerFontPx + 2) } label: { Text("A+") }
                         Button { store.state.settings.readerLineHeight = s.readerLineHeight >= 2 ? 1.4 : s.readerLineHeight + 0.2 } label: { Image(systemName: "arrow.up.and.down.text.horizontal") }
                         Button { store.state.settings.readerMarginPx = s.readerMarginPx >= 48 ? 8 : s.readerMarginPx + 16 } label: { Image(systemName: "arrow.left.and.right") }
-                        Button { store.state.settings.readerTheme = s.readerTheme == "light" ? "sepia" : (s.readerTheme == "sepia" ? "dark" : "light") } label: { Image(systemName: "circle.lefthalf.filled") }
+                        Button { store.state.settings.readerTheme = ReaderStyle.nextTheme(s.readerTheme) } label: { Image(systemName: "circle.lefthalf.filled") }
                         Button {
                             if speaking { speaker.stopSpeaking(at: .immediate); speaking = false }
                             else { speaker.speak(AVSpeechUtterance(string: article.text)); speaking = true }

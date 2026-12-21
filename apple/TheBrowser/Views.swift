@@ -459,6 +459,7 @@ struct StartView: View {
             Text("Hydrogen").font(.largeTitle).bold()
             Text("\(store.activeSpace.emoji) \(store.activeSpace.name)").font(.headline).foregroundColor(Color(argb: store.activeSpace.colorArgb))
             Button { store.commandBarOpen = true } label: { Label("Search", systemImage: "magnifyingglass").padding().frame(maxWidth: 420).glassCapsule() }.buttonStyle(.plain)
+            RecapHomeCards()
             if newsEnabled { Button { newsOpen = true } label: { Text("📰 Daily Business News") }.buttonStyle(.plain) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
         .dailyBusinessNews(paperOpen: $newsOpen) { url in store.navigate(url, inNewTab: true) }

@@ -41,6 +41,11 @@ final class BrowserStore: ObservableObject {
     @Published var permissionPrompt: PermissionPrompt?
     @Published var savePrompt: SavePromptInfo?
     @Published var banner: String?
+    @Published var recap = RecapData()
+    @Published var recapFresh: [BadgeDef] = []      // badges unlocked since the person last looked
+    @Published var recapJump: String?               // "weekly" | "annual" | "achievements": open that screen in Settings → Recaps
+    @Published var media: MediaInfo?
+    @Published var shortcutsOpen = false
     @Published var privateLocked = false
     @Published var backgroundImage: PlatformImage?
     @Published var pdf: PDFPayload?
@@ -80,6 +85,19 @@ final class BrowserStore: ObservableObject {
     init() {
         if let d = try? Data(contentsOf: Self.stateURL), let s = try? JSONDecoder().decode(BrowserState.self, from: d) { state = s } else { state = BrowserState() }
         if let d = try? Data(contentsOf: Self.statsURL), let s = try? JSONDecoder().decode(ProtectionStats.self, from: d) { stats = s }
+        if let d = try? Data(contentsOf: Self.recapURL), let r = try? JSONDecoder().decode(RecapData.self, from: d) { recap = r }
+        downloads.onDone = { [weak self] priv in Task { @MainActor in
+            guard let self, !priv, !self.state.settings.features.disableHistory else { return }
+            self.recapChange { RecapRecorder.download(&$0, nowMs: nowMillis()) }
+        } }
+        startMediaWatch()
+        #if canImport(UIKit)
+        NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            self.saveRecapNow()
+            RecapNotifications.reschedule(self.recap, self.state.settings.features)   // arms the next Monday / December notice
+        }
+        #endif
         downloads.onRisky = { [weak self] in self?.record(.dangerousDownload) }
         if !state.settings.googleDefaultApplied { state.settings.searchEngine = "google"; state.settings.googleDefaultApplied = true }
         maintainPermissions()
@@ -87,6 +105,105 @@ final class BrowserStore: ObservableObject {
         loadBackgroundImage()
         Task { await rebuildRules() }
     }
+
+    // MARK: recaps (Hydrogen Weekly / Annual): real events only, stored on this device, never for private tabs
+    private static var recapURL: URL { dir.appendingPathComponent("recap.json") }
+    private var recapSaveTask: Task<Void, Never>?
+    private var lastBadgeCheck: Int64 = 0
+
+    func recapChange(_ f: (inout RecapData) -> Void) {
+        var next = recap
+        f(&next)
+        let t = nowMillis()
+        if t - lastBadgeCheck > 30_000 {          // badge conditions scan every day; once per 30 s is plenty
+            lastBadgeCheck = t
+            let fresh = Achievements.unlockNew(&next, nowMs: t, today: Date())
+            if !fresh.isEmpty { recapFresh += fresh; banner = "Achievement unlocked: \(fresh[0].name)"; RecapNotifications.achievement(fresh[0].name, enabled: state.settings.features.recapNotifyAchievements) }
+        }
+        if next == recap { return }
+        recap = next
+        recapSaveTask?.cancel()
+        recapSaveTask = Task { try? await Task.sleep(nanoseconds: 3_000_000_000); if Task.isCancelled { return }; saveRecapNow() }
+    }
+    func saveRecapNow() { if let d = try? JSONEncoder().encode(recap) { try? d.write(to: Self.recapURL, options: .atomic) } }
+    func recapSetEnabled(_ on: Bool) { recapChange { $0.enabled = on } }
+    func recapClear() { recap = RecapRecorder.clearAll(recap); recapFresh = []; saveRecapNow() }
+
+    private func recapVisit(_ tabId: String, _ url: String) {
+        guard url.hasPrefix("http"), let t = tab(tabId), let host = AirTrafficControl.host(of: url) else { return }
+        guard PrivacyRules.mayRecordHistory(state.settings.features, tabIsPrivate: t.isPrivate, host: host) else { return }
+        let open = state.tabs.filter { !$0.isPrivate }.count
+        recapChange { RecapRecorder.visit(&$0, host: host, tabCount: open, nowMs: nowMillis()) }
+    }
+    private func isSearchInput(_ input: String) -> Bool {
+        let t = input.trimmingCharacters(in: .whitespaces), l = t.lowercased()
+        if t.isEmpty || l.hasPrefix("http://") || l.hasPrefix("https://") || l.hasPrefix("about:") || l.hasPrefix("data:") { return false }
+        return t.contains(" ") || !(t.contains(".") || l.hasPrefix("localhost"))
+    }
+
+    // MARK: website appearance + playback speed (applied after each page load)
+    private var appearanceApplied = Set<String>()
+    func applySiteAppearance(_ tabId: String, _ url: String) {
+        guard let host = AirTrafficControl.host(of: url), let s = sessions[tabId] else { return }
+        let f = state.settings.features
+        let css = SiteAppearanceCss.css(SiteAppearanceCss.forHost(f, host))
+        if !css.isEmpty || appearanceApplied.contains(tabId) {
+            Task { _ = await s.evaluateString(SiteAppearanceCss.installJs(css)) }
+            if css.isEmpty { appearanceApplied.remove(tabId) } else { appearanceApplied.insert(tabId) }
+        }
+        if f.playbackSpeed != 1 { Task { _ = await s.evaluateString(PlaybackSpeed.js(f.playbackSpeed)) } }
+    }
+    func reapplySiteAppearance() { for t in state.tabs { applySiteAppearance(t.id, t.url) } }
+    func cyclePlaybackSpeed() {
+        let n = PlaybackSpeed.next(state.settings.features.playbackSpeed)
+        state.settings.features.playbackSpeed = n
+        if let s = activeSession { Task { _ = await s.evaluateString(PlaybackSpeed.js(n)) } }
+        banner = "Playback speed \(PlaybackSpeed.label(n))"
+    }
+
+    // MARK: Mini Player (controls for the media on the current page; polls only while the page has media and the setting is on)
+    private var mediaTask: Task<Void, Never>?
+    func startMediaWatch() {
+        if mediaTask != nil { return }
+        mediaTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard let self else { return }
+                guard self.state.settings.features.miniPlayer, let s = self.activeSession, self.activeTab?.url.isEmpty == false, self.settingsSection == nil, !self.tabSwitcherOpen else { self.media = nil; continue }
+                self.media = MiniPlayer.parse(await s.evaluateString(MiniPlayer.pollJs))
+            }
+        }
+    }
+    func mediaToggle() { if let s = activeSession { Task { _ = await s.evaluateString(MiniPlayer.toggleJs) } }; if var m = media { m.playing.toggle(); media = m } }
+    func mediaSeek(_ seconds: Int) { if let s = activeSession { Task { _ = await s.evaluateString(MiniPlayer.seekJs(seconds)) } } }
+
+    // MARK: reload without blocking: the site's protection is off for this one load, then restored
+    private var unblockedReloads: [String: String] = [:]
+    func reloadWithoutBlocking() {
+        guard let t = activeTab, let host = AirTrafficControl.host(of: t.url)?.lowercased() else { activeSession?.reload(); return }
+        if state.settings.shield.siteOff.contains(host) { activeSession?.reload(); return }
+        updateShield { $0.siteOff.append(host) }
+        unblockedReloads[t.id] = host
+        banner = "Reloading \(host) without blocking, once."
+        let id = t.id
+        Task { try? await Task.sleep(nanoseconds: 1_000_000_000); activeSession?.reload()
+               try? await Task.sleep(nanoseconds: 60_000_000_000); finishUnblockedReload(id) }   // safety net
+    }
+    private func finishUnblockedReload(_ tabId: String) {
+        guard let host = unblockedReloads.removeValue(forKey: tabId) else { return }
+        updateShield { if let i = $0.siteOff.firstIndex(of: host) { $0.siteOff.remove(at: i) } }
+    }
+
+    // MARK: tabs
+    @discardableResult func duplicateTab(_ id: String) -> String? {
+        guard let t = tab(id), let i = state.tabs.firstIndex(where: { $0.id == id }) else { return nil }
+        let copy = TabLogic.duplicate(t, newId: UUID().uuidString)
+        state.tabs.insert(copy, at: i + 1)
+        state.activeTabId = copy.id; state.activeSpaceId = copy.spaceId
+        return copy.id
+    }
+    func closeTabs(_ ids: Set<String>) { for id in ids { close(id) } }
+    func pinTabs(_ ids: Set<String>, _ pinned: Bool) { for i in state.tabs.indices where ids.contains(state.tabs[i].id) { state.tabs[i].pinned = pinned } }
 
     // MARK: PDF
     /// Fetches the PDF with the tab's own cookies (so signed-in documents work) and opens it in the editor.
@@ -188,6 +305,9 @@ final class BrowserStore: ObservableObject {
             guard let self, let cur = self.tab(id) else { return }
             self.update(id) { $0.url = url; if !title.isEmpty { $0.title = title } }
             if !cur.isPrivate { self.addHistory(cur, url, title) }
+            self.recapVisit(id, url)
+            self.applySiteAppearance(id, url)
+            self.finishUnblockedReload(id)
         } }
         s.onShieldEvent = { [weak self] e, host in Task { @MainActor in
             guard let self else { return }
@@ -233,8 +353,11 @@ final class BrowserStore: ObservableObject {
 
     @discardableResult
     func newTab(url: String = "", spaceId: String? = nil, openCommandBar: Bool = true, isPrivate: Bool = false) -> String {
-        let t = BrowserTab(id: UUID().uuidString, spaceId: spaceId ?? state.activeSpaceId, url: url, isPrivate: isPrivate)
+        let sid = spaceId ?? state.activeSpaceId
+        let priv = PrivacyRules.newTabIsPrivate(state.settings.features, requested: isPrivate, spaceId: sid)   // Always Private Mode and Private Spaces
+        let t = BrowserTab(id: UUID().uuidString, spaceId: sid, url: url, isPrivate: priv)
         state.tabs.append(t)
+        if !priv { recapChange { RecapRecorder.tabOpened(&$0, tabCount: state.tabs.filter { !$0.isPrivate }.count, nowMs: nowMillis()) } }
         state.activeTabId = t.id; state.activeSpaceId = t.spaceId
         if url.isEmpty && openCommandBar { commandBarOpen = true }
         return t.id
@@ -341,7 +464,18 @@ final class BrowserStore: ObservableObject {
 
     // MARK: navigation + Air Traffic Control
     func navigate(_ input: String, inNewTab: Bool = false) {
-        var url = (state.settings.searchToPage ? KnownSites.destination(input) : nil) ?? UrlResolver.resolve(input, engine: state.settings.searchEngine)
+        let feat = state.settings.features
+        let shortcut = SiteSearch.resolve(input, feat.siteSearchShortcuts)
+        var url = shortcut ?? (state.settings.searchToPage ? KnownSites.destination(input) : nil) ?? UrlResolver.resolve(input, engine: state.settings.searchEngine)
+        if activeTab?.isPrivate != true && !feat.disableHistory {
+            if shortcut != nil {
+                let kw = input.trimmingCharacters(in: .whitespaces).lowercased()
+                let name = feat.siteSearchShortcuts.first(where: { kw.hasPrefix($0.keyword + " ") })?.name ?? "site search"
+                recapChange { RecapRecorder.search(&$0, engine: name, nowMs: nowMillis()) }
+            } else if isSearchInput(input) && KnownSites.destination(input) == nil {
+                recapChange { RecapRecorder.search(&$0, engine: state.settings.searchEngine, nowMs: nowMillis()) }
+            }
+        }
         if state.settings.blockAiOverviews, let u = URL(string: url), let plain = WebSession.googleWithoutAiOverview(u) { url = plain.absoluteString }
         guard !url.isEmpty else { return }
         if activeTab?.url.isEmpty == true, let id = activeTab?.id { coverTabId = id } // Home -> page: show the loading screen
@@ -460,6 +594,7 @@ final class BrowserStore: ObservableObject {
 
     // MARK: history, bookmarks, notes, reader, offline
     private func addHistory(_ t: BrowserTab, _ url: String, _ title: String) {
+        guard PrivacyRules.mayRecordHistory(state.settings.features, tabIsPrivate: t.isPrivate, host: AirTrafficControl.host(of: url) ?? "") else { return }
         let pid = state.spaces.first { $0.id == t.spaceId }?.profileId ?? "default"
         if let last = state.history.first(where: { $0.profileId == pid }), last.url == url, nowMillis() - last.time < 30_000 { return }
         state.history.insert(HistoryEntry(id: UUID().uuidString, profileId: pid, url: url, title: title, time: nowMillis()), at: 0)
@@ -468,8 +603,9 @@ final class BrowserStore: ObservableObject {
     /// Adds what was found in another browser's export. Stays on the device; duplicates in this Profile are skipped.
     func importFromBrowser(_ r: BrowserImportResult, bookmarks: Bool, history: Bool, passwords: Bool) {
         let pid = activeSpace.profileId
-        var haveBm = Set(state.bookmarks.filter { $0.profileId == pid }.map { $0.url })
-        let newBm = bookmarks ? r.bookmarks.filter { haveBm.insert($0.url).inserted } : []
+        // the same address + folder is the same bookmark (http/https, www and a trailing slash are ignored), matching the preview
+        var haveBm = Set(state.bookmarks.filter { $0.profileId == pid }.map(ImportTools.key))
+        let newBm = (bookmarks && PrivacyRules.mayAddBookmark(state.settings.features, tabIsPrivate: false)) ? r.bookmarks.filter { haveBm.insert(ImportTools.key($0)).inserted } : []
         var haveHist = Set(state.history.filter { $0.profileId == pid }.map { "\($0.url)|\($0.time / 60_000)" })
         let newHist = history ? r.history.filter { haveHist.insert("\($0.url)|\($0.time / 60_000)").inserted } : []
         state.bookmarks += newBm
@@ -487,7 +623,11 @@ final class BrowserStore: ObservableObject {
         guard let t = activeTab, !t.url.isEmpty else { return }
         let pid = activeSpace.profileId
         if let i = state.bookmarks.firstIndex(where: { $0.profileId == pid && $0.url == t.url }) { state.bookmarks.remove(at: i) }
-        else { state.bookmarks.append(Bookmark(id: UUID().uuidString, profileId: pid, url: t.url, title: t.displayTitle)) }
+        else if !PrivacyRules.mayAddBookmark(state.settings.features, tabIsPrivate: t.isPrivate) { banner = t.isPrivate ? "Private tabs can't be bookmarked." : "Bookmarks are turned off in Settings." }
+        else {
+            state.bookmarks.append(Bookmark(id: UUID().uuidString, profileId: pid, url: t.url, title: t.displayTitle))
+            recapChange { RecapRecorder.bookmark(&$0, nowMs: nowMillis()) }
+        }
     }
 
     func openReader() {
