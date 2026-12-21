@@ -36,6 +36,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thebrowser.hydrogen
+        # Alternate home-screen icons (Settings → Appearance → App Icon). Each is an AppIcon-<name>.appiconset in the asset catalogue.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-YellowBlue AppIcon-BlackTwinkles AppIcon-OffwhiteHplus AppIcon-OffwhiteHminus AppIcon-Green AppIcon-Christmas AppIcon-GoogleDesign AppIcon-Disco AppIcon-Skeuomorphic AppIcon-DarkHplus AppIcon-DarkHminus AppIcon-DarkYellowBlue AppIcon-GoogleMerged AppIcon-Sky AppIcon-Autumn AppIcon-Orange AppIcon-TealGlitter AppIcon-StarryBlueGlow AppIcon-NebulaGoldGlow AppIcon-Titanium AppIcon-Purple AppIcon-CosmicOrange AppIcon-Valentine AppIcon-Pink AppIcon-Heart"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         # Empty by default. Supplied at build time: `xcodebuild ... GEMINI_API_KEY=...` or the GitHub Actions secret. Never commit it.
         GEMINI_API_KEY: ""
         TWELVE_DATA_API_KEY: ""

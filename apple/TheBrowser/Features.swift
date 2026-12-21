@@ -236,7 +236,7 @@ enum MiniPlayer {
 // MARK: - Home menu (the customisable ⋯ menu on the Home page)
 
 enum HomeMenu {
-    static let existing = ["find_in_page", "reader_view", "save_for_offline_reading", "clip_to_research_note", "print_page", "open_in_little_window", "open_in_split_view",
+    static let existing = ["reader_view", "save_for_offline_reading", "clip_to_research_note", "print_page", "open_in_little_window", "open_in_split_view",
                            "view_archived_copy", "organize_tabs_by_topic", "lock_private_tabs", "open_pdf", "security_privacy_centre"]
     static let added = ["notes", "appearance_settings", "ask_hydrogen", "archives", "privacy_settings", "reload_without_blocking", "downloads", "settings"]
     static var catalogue: [String] { existing + added }
@@ -246,7 +246,7 @@ enum HomeMenu {
     }
     static func available(_ inc: [String]) -> [String] { catalogue.filter { !inc.contains($0) } }
     static let info: [String: (label: String, symbol: String)] = [
-        "find_in_page": ("Find in page", "magnifyingglass"), "reader_view": ("Reader view", "book"), "save_for_offline_reading": ("Save for offline reading", "arrow.down.circle"),
+        "reader_view": ("Reader view", "book"), "save_for_offline_reading": ("Save for offline reading", "arrow.down.circle"),
         "clip_to_research_note": ("Clip to research note", "paperclip"), "print_page": ("Print", "printer"), "open_in_little_window": ("Open in Little window", "macwindow"),
         "open_in_split_view": ("Open in split view", "rectangle.split.2x1"), "view_archived_copy": ("View archived copy", "clock.arrow.circlepath"),
         "organize_tabs_by_topic": ("Organize tabs by topic", "square.grid.2x2"), "lock_private_tabs": ("Lock private tabs", "lock"), "open_pdf": ("Open PDF…", "doc"),

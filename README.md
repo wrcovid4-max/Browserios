@@ -43,4 +43,6 @@ No Xcode or Swift compiler was available, so these files were only syntax-checke
 
 Added: `Features.swift` (settings, privacy rules, site search shortcuts, website appearance CSS, reader Night/mono/justified, playback speed, Mini Player logic, tab and import helpers), `Recap.swift` + `RecapEngine.swift` + `Achievements.swift` (Hydrogen Weekly/Annual engine, 12 personalities, 34 badges, 10 awards; same JSON as Android), `RecapViews.swift` (story player, achievements, archive, share cards as PNG/text/copy with hide options, Home cards), `RecapNotifications.swift` (real scheduled local notifications, opt-in), `SharedSync.swift` (the shared versioned sync document, merge, conflicts), `FeaturesViews.swift` (settings screen). `BrowserStore` hooks record real events and apply privacy rules.
 
-Not done on iOS yet: Mini Player view (logic only), expandable address bar, Customise Home menu, App Icon page and alternate icons, grid/list tab switcher, per-site settings page, WidgetKit widgets, Shared-sync file UI, keyboard-shortcut sheet.
+Also added: expandable address bar (command bar), Customise Home menu (Control-Center-style editor), App Icon page with 25 alternate icons.
+
+Not done on iOS yet: Mini Player view (logic only), grid/list tab switcher, per-site settings page, WidgetKit widgets, Shared-sync file UI, keyboard-shortcut sheet.

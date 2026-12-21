@@ -326,6 +326,7 @@ struct DetailView: View {
                     if !compact { Button { store.geminiOpen.toggle() } label: { Text("✦") } }
                 }.buttonStyle(SpringButtonStyle())
                 Menu {
+                  if store.activeTab?.url.isEmpty ?? true { HomeMenuContent(pdfPicking: $pdfPicking) } else {
                     Button("Open PDF…") { pdfPicking = true }
                     Button("Reader view") { store.openReader() }
                     Button("Save for offline reading") { store.saveOffline() }
@@ -337,6 +338,8 @@ struct DetailView: View {
                     Button("Organize tabs by topic") { store.organizeTabsByTopic() }
                     if store.state.tabs.contains(where: { $0.isPrivate }) { Button("Lock private tabs") { store.lockPrivate() } }
                     Button("Security & Privacy Centre") { store.settingsSection = "security" }
+                    Button("Reload without blocking") { store.reloadWithoutBlocking() }
+                  }
                 } label: { Image(systemName: "ellipsis.circle") }
             }
         }
@@ -573,6 +576,8 @@ struct CommandBarView: View {
     @Environment(\.dismiss) var dismiss
     @State private var q = ""
     @State private var suggestions: [String] = []
+    @State private var expanded = false
+    @State private var prefill = ""
     @FocusState private var focused: Bool
 
     private struct Item: Identifiable { let id = UUID(); let label: String; let sub: String; let run: () -> Void }
@@ -602,9 +607,29 @@ struct CommandBarView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            TextField("Search, enter address, or type a command", text: $q)
+            // Safari-style: the address opens fully selected; a second tap grows the field into a roomy multi-line editor.
+            TextField("Search, enter address, or type a command", text: $q, axis: .vertical)
+                .lineLimit(expanded ? 3...8 : 1...1)
                 .textFieldStyle(.roundedBorder).focused($focused).onSubmit { items.first?.run() }
-                .onChange(of: q) { new in Task { suggestions = store.state.settings.searchSuggestions ? await UrlResolver.suggestions(new, engine: store.state.settings.searchEngine) : [] } }
+                .simultaneousGesture(TapGesture().onEnded { if focused && !expanded && !q.isEmpty { expanded = true } })
+                .animation(.easeInOut(duration: 0.22), value: expanded)
+                .onAppear {
+                    if let t = store.activeTab, !t.url.isEmpty, q.isEmpty { prefill = t.url; q = t.url }
+                    focused = true
+                }
+                #if canImport(UIKit)
+                .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { ($0.object as? UITextField)?.selectAll(nil) }
+                .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { ($0.object as? UITextView)?.selectAll(nil) }
+                #endif
+                .onChange(of: q) { new in
+                    let f = store.state.settings.features
+                    if f.doubleTapSpaceSiteSearch, let armed = SiteSearch.armOnDoubleSpace(new, f.siteSearchShortcuts) { q = armed.1; return }
+                    if f.autoExpandAddressBar && new != prefill && new.count >= 60 { expanded = true }   // a long link or text was pasted or typed
+                    Task { suggestions = store.state.settings.searchSuggestions ? await UrlResolver.suggestions(new, engine: store.state.settings.searchEngine) : [] }
+                }
+            if let kw = SiteSearch.resolve(q, store.state.settings.features.siteSearchShortcuts), let s = store.state.settings.features.siteSearchShortcuts.first(where: { kw.hasPrefix(String($0.urlTemplate.split(separator: "%").first ?? "")) }) {
+                Text("Searching \(s.name)").font(.caption).foregroundColor(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
                 #if canImport(UIKit)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.webSearch)
                 #endif

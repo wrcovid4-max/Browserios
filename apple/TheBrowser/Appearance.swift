@@ -47,6 +47,7 @@ struct AppearanceSettingsView: View {
     var body: some View {
         let t = store.state.settings.theme
         Form {
+            Section { NavigationLink("App Icon") { AppIconView() }; NavigationLink("Customise Home menu") { HomeMenuEditor() } } header: { Text("Personalise") }
             Section("Loading and search") {
                 Toggle("Show fun facts while loading", isOn: $store.state.settings.funFacts)
                 Toggle("Open well-known sites directly (type \"youtube\")", isOn: $store.state.settings.searchToPage)
