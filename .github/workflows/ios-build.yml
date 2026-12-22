@@ -22,4 +22,4 @@ jobs:
       - name: Build Hydrogen for iOS Simulator
         run: |
           set -o pipefail
-          xcodebuild -project Hydrogen.xcodeproj -scheme Hydrogen -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log || { grep -E 'error:' build.log | sort -u | head -10 | sed 's/^/::error::/'; exit 1; }
+          xcodebuild -project Hydrogen.xcodeproj -scheme Hydrogen -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log || { grep -E 'error:' build.log | sort -u | head -10 | sed 's/^/::error::/'; exit 1; }
