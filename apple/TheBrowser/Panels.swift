@@ -156,6 +156,7 @@ struct SecurityCentreView: View {
     var body: some View {
         let sh = store.state.settings.shield
         List {
+                AppleAccountSection()
             Section {
                 Toggle(sh.enabled ? "Protection is ON" : "Protection is OFF", isOn: Binding(get: { sh.enabled }, set: { v in store.updateShield { $0.enabled = v } })).font(.headline)
                 Picker("Level", selection: Binding(get: { sh.level }, set: { v in store.updateShield { $0.level = v } })) {
@@ -399,5 +400,14 @@ struct CredentialEditor: View {
                 }
             }
         }.frame(minWidth: 380, minHeight: 360)
+    }
+}
+/// Placeholders: both need a paid Apple Developer capability.
+private struct AppleAccountSection: View {
+    var body: some View {
+        Section("Apple (not active yet)") {
+            Button("Sign in with Apple and Hide My Email", systemImage: "apple.logo") {}
+            Button("Apple Pay", systemImage: "creditcard") {}
+        }
     }
 }
