@@ -140,7 +140,12 @@ enum RecapEngine {
             for (h, n) in a.hours { if let i = Int(h) { periods[period(i), default: 0] += n } }
             for (c, n) in a.categories { allCats[c, default: 0] += n }
         }
-        let interesting = s.newSites.map { h in (h, entries.reduce(0) { $0 + ($1.1.hosts[h] ?? 0) }) }.filter { $0.1 > 0 }
+        let siteTotals: [(String, Int)] = s.newSites.map { (h: String) -> (String, Int) in
+            var n = 0
+            for e in entries { n += e.1.hosts[h] ?? 0 }
+            return (h, n)
+        }
+        let interesting = siteTotals.filter { $0.1 > 0 }
             .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }.first.map { Ranked(name: $0.0, count: $0.1) }
         var cs = Set<String>(); for (_, a) in entries { for h in a.hosts.keys { if let c = SiteCategories.countryOf(h) { cs.insert(c) } } }
         let prev = statsFor(d, from: Cal.cal.date(from: DateComponents(year: year - 1, month: 1, day: 1)) ?? from, to: Cal.cal.date(from: DateComponents(year: year - 1, month: 12, day: 31)) ?? to)

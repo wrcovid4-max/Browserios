@@ -629,12 +629,12 @@ struct CommandBarView: View {
                     if f.autoExpandAddressBar && new != prefill && new.count >= 60 { expanded = true }   // a long link or text was pasted or typed
                     Task { suggestions = store.state.settings.searchSuggestions ? await UrlResolver.suggestions(new, engine: store.state.settings.searchEngine) : [] }
                 }
-            if let kw = SiteSearch.resolve(q, store.state.settings.features.siteSearchShortcuts), let s = store.state.settings.features.siteSearchShortcuts.first(where: { kw.hasPrefix(String($0.urlTemplate.split(separator: "%").first ?? "")) }) {
-                Text("Searching \(s.name)").font(.caption).foregroundColor(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-            }
                 #if canImport(UIKit)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.webSearch)
                 #endif
+            if let kw = SiteSearch.resolve(q, store.state.settings.features.siteSearchShortcuts), let s = store.state.settings.features.siteSearchShortcuts.first(where: { kw.hasPrefix(String($0.urlTemplate.split(separator: "%").first ?? "")) }) {
+                Text("Searching \(s.name)").font(.caption).foregroundColor(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
             List(items) { i in Button { i.run() } label: { VStack(alignment: .leading) { Text(i.label).lineLimit(1); if !i.sub.isEmpty { Text(i.sub).font(.caption).foregroundColor(.secondary) } } } }
         }.padding().frame(minWidth: 420, minHeight: 360).onAppear { focused = true }
     }
