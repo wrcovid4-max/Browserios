@@ -29,6 +29,10 @@ targets:
         GEMINI_API_KEY: "$(GEMINI_API_KEY)"
         TWELVE_DATA_API_KEY: "$(TWELVE_DATA_API_KEY)"
         FX_API_KEY: "$(FX_API_KEY)"
+    entitlements:
+      path: apple/Hydrogen.entitlements
+    dependencies:
+      - target: HydrogenWidgets
     sources:
       - path: apple/TheBrowser
         excludes:
@@ -55,3 +59,22 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Websites can ask to use the microphone. You are asked each time."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Websites can ask for your location. You are asked each time."
         INFOPLIST_KEY_NSFaceIDUsageDescription: "Unlock private tabs and saved passwords."
+
+  HydrogenWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: apple/HydrogenWidgets
+        excludes:
+          - HydrogenWidgets.entitlements
+    entitlements:
+      path: apple/HydrogenWidgets/HydrogenWidgets.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thebrowser.hydrogen.widgets
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Hydrogen Widgets
+        INFOPLIST_KEY_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES

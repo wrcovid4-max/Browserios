@@ -41,6 +41,8 @@ struct ContentView: View {
             }
             .navigationSplitViewStyle(.balanced)
             .sheet(isPresented: Binding(get: { store.geminiOpen && !wide }, set: { store.geminiOpen = $0 })) { GeminiPanel() }
+            .sheet(isPresented: $store.shortcutsOpen) { ShortcutsSheet() }
+            .overlay(alignment: .bottom) { MiniPlayerBar() }
         }
         .background(ThemedBackground())
         .tint(Color(argb: store.state.settings.theme.accentArgb != 0 ? store.state.settings.theme.accentArgb : store.activeSpace.colorArgb))
@@ -635,44 +637,6 @@ struct CommandBarView: View {
                 #endif
             List(items) { i in Button { i.run() } label: { VStack(alignment: .leading) { Text(i.label).lineLimit(1); if !i.sub.isEmpty { Text(i.sub).font(.caption).foregroundColor(.secondary) } } } }
         }.padding().frame(minWidth: 420, minHeight: 360).onAppear { focused = true }
-    }
-}
-
-struct TabSwitcherView: View {
-    @EnvironmentObject var store: BrowserStore
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            let tabs = store.state.tabs.filter { $0.spaceId == store.state.activeSpaceId || $0.isPrivate }
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
-                    ForEach(tabs) { t in
-                        let hide = t.isPrivate && store.privateLocked
-                        VStack(alignment: .leading, spacing: 4) {
-                            ZStack {
-                                Rectangle().fill(Color.gray.opacity(0.2))
-                                if !hide, let img = store.thumbs[t.id] {
-                                    #if canImport(UIKit)
-                                    Image(uiImage: img).resizable().scaledToFill()
-                                    #else
-                                    Image(nsImage: img).resizable().scaledToFill()
-                                    #endif
-                                } else { Text(String(t.displayTitle.first ?? "•")).font(.largeTitle) }
-                            }.frame(height: 110).clipped().cornerRadius(10)
-                            HStack { if t.isPrivate { Text("🕶").font(.caption) }; Text(hide ? "Private tab (locked)" : t.displayTitle).font(.caption).lineLimit(1); Spacer(); Button { store.close(t.id) } label: { Image(systemName: "xmark").font(.caption) }.buttonStyle(.borderless) }
-                        }.onTapGesture { store.select(t.id); dismiss() }
-                    }
-                }.padding()
-            }
-            .navigationTitle("\(store.activeSpace.emoji) \(store.activeSpace.name) · \(tabs.count) tabs")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button("+ Tab") { dismiss(); store.newTab() }
-                    Button("+ Private") { dismiss(); store.newTab(isPrivate: true) }
-                }
-            }
-        }.frame(minWidth: 480, minHeight: 480)
     }
 }
 

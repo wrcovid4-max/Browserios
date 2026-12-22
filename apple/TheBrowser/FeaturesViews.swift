@@ -1,9 +1,12 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Settings → Tabs, privacy & more: the iOS side of the settings added on Android in the missing-features pass.
 struct FeaturesSettingsView: View {
     @EnvironmentObject var store: BrowserStore
     @State private var kw = "", nm = "", tpl = ""
+    @State private var exporting = false, importing = false
+    @State private var syncFile = SyncFile(data: Data())
     private func bind<T>(_ kp: WritableKeyPath<FeatureSettings, T>, then: (() -> Void)? = nil) -> Binding<T> {
         Binding(get: { store.state.settings.features[keyPath: kp] }, set: { store.state.settings.features[keyPath: kp] = $0; then?() })
     }
@@ -45,7 +48,19 @@ struct FeaturesSettingsView: View {
                 Toggle("Dark webpages (photos keep their colours)", isOn: Binding(get: { store.state.settings.features.globalAppearance.darkPage }, set: { store.state.settings.features.globalAppearance.darkPage = $0; store.reapplySiteAppearance() }))
                 Button("Reset website appearance", role: .destructive) { store.state.settings.features.globalAppearance = SiteAppearance(); store.state.settings.features.siteAppearance = [:]; store.reapplySiteAppearance() }
             }
+            Section {
+                Toggle("Bookmarks", isOn: bind(\.syncBookmarks)); Toggle("Spaces (never Private Spaces)", isOn: bind(\.syncSpaces)); Toggle("Compatible settings", isOn: bind(\.syncSettings))
+                Button("Export sync file…") { syncFile = SyncFile(data: store.sharedSyncExport()); exporting = true }
+                Button("Merge from sync file…") { importing = true }
+            } header: { Text("Shared sync format") } footer: { Text("A versioned file Hydrogen on Android and iOS can share. Keep it in a folder you already sync (Files, iCloud Drive). Nothing is sent to a server.") }
             Section("Recap notifications") { RecapNotificationToggles() }
         }.navigationTitle("Tabs, privacy & more")
+        .fileExporter(isPresented: $exporting, document: syncFile, contentType: .json, defaultFilename: "hydrogen-sync") { _ in }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { r in
+            if case .success(let url) = r {
+                let ok = url.startAccessingSecurityScopedResource(); defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                store.banner = (try? Data(contentsOf: url)).map { store.sharedSyncMerge($0) } ?? "Couldn't read that file."
+            }
+        }
     }
 }

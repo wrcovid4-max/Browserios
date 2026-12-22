@@ -45,4 +45,8 @@ Added: `Features.swift` (settings, privacy rules, site search shortcuts, website
 
 Also added: expandable address bar (command bar), Customise Home menu (Control-Center-style editor), App Icon page with 25 alternate icons.
 
-Not done on iOS yet: Mini Player view (logic only), grid/list tab switcher, per-site settings page, WidgetKit widgets, Shared-sync file UI, keyboard-shortcut sheet.
+Also added: grid/list tab switcher (search, sort, multi-select, Duplicate Tab), Mini Player bar, keyboard-shortcut sheet (⌘ /), Site settings page, shared-sync file export/merge, and four WidgetKit widgets (Search, Quick actions, Bookmarks, Frequent sites; target `HydrogenWidgets`).
+
+Needs your setup: the widgets' Bookmarks and Frequent-sites lists need the App Group `group.com.thebrowser.hydrogen` enabled for both targets in your Apple developer account (without it they show "Open Hydrogen once to fill this widget"). An unsigned CI build works but those two lists stay empty.
+
+Still not done on iOS: arrow-key navigation inside the tab switcher (needs iOS 17 APIs), find-in-page entry in the Home menu, per-site blocking overrides beyond protection on/off (iOS uses global content rules).

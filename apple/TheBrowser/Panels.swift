@@ -61,7 +61,7 @@ struct SettingsView: View {
         ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
         ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("import", "Import from another browser", "square.and.arrow.down"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
         ("reading", "Reading list", "book"), ("privacy", "Privacy", "eyeglasses"),
-        ("recap", "Recaps & achievements", "medal"), ("features", "Tabs, privacy & more", "slider.horizontal.3"), ("gemini", "Hydrogen AI", "sparkles"), ("dailynews", "Daily Hydrogen", "newspaper"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
+        ("recap", "Recaps & achievements", "medal"), ("features", "Tabs, privacy & more", "slider.horizontal.3"), ("site", "Site settings", "globe"), ("gemini", "Hydrogen AI", "sparkles"), ("dailynews", "Daily Hydrogen", "newspaper"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
     ]
     var body: some View {
         NavigationSplitView {
@@ -97,6 +97,7 @@ struct SettingsView: View {
                 case "privacy": PrivacySettingsView()
                 case "recap": RecapSettingsView()
                 case "features": FeaturesSettingsView()
+                case "site": SiteSettingsView()
                 case "gemini": GeminiSettingsView()
                 case "dailynews": DailyHydrogenSettingsView()
                 case "sync": SyncSettingsView()

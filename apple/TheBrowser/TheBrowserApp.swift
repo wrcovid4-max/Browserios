@@ -10,7 +10,7 @@ struct HydrogenApp: App {
             ContentView()
                 .environmentObject(store)
                 .onOpenURL { url in handle(url) }
-                .onChange(of: phase) { new in if new == .background { store.appBackgrounded() } } // locks private tabs and the vault
+                .onChange(of: phase) { new in if new == .background { store.appBackgrounded(); WidgetSnapshot.write(bookmarks: store.state.bookmarks, history: store.state.history.filter { !$0.url.isEmpty }, enabled: !store.state.settings.features.disableHistory); RecapNotifications.reschedule(store.recap, store.state.settings.features) } } // locks private tabs and the vault
         }
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -23,6 +23,7 @@ struct HydrogenApp: App {
             CommandGroup(after: .toolbar) {
                 Button("Reader View") { store.openReader() }.keyboardShortcut("r", modifiers: [.command, .shift])
                 Button("Security & Privacy Centre") { store.settingsSection = "security" }.keyboardShortcut("s", modifiers: [.command, .shift])
+                Button("Keyboard Shortcuts") { store.shortcutsOpen = true }.keyboardShortcut("/", modifiers: .command)
                 Button("Lock Private Tabs") { store.lockPrivate() }.keyboardShortcut("l", modifiers: [.command, .shift])
             }
         }
@@ -34,6 +35,15 @@ struct HydrogenApp: App {
 
     /// hydrogen://open?url=https%3A%2F%2Fexample.com   or a plain http(s) URL handed over by the system.
     private func handle(_ url: URL) {
+        if url.scheme == "hydrogen" {   // widget and shortcut links
+            switch url.host {
+            case "search": store.commandBarOpen = true; return
+            case "new-tab": store.newTab(); return
+            case "private-tab": store.newTab(isPrivate: true); return
+            case "downloads": store.settingsSection = "downloads"; return
+            default: break
+            }
+        }
         if url.scheme == "hydrogen", let c = URLComponents(url: url, resolvingAgainstBaseURL: false), let target = c.queryItems?.first(where: { $0.name == "url" })?.value { store.openLink(target) }
         else if ["http", "https"].contains(url.scheme) { store.openLink(url.absoluteString) }
     }
