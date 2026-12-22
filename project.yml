@@ -2,7 +2,7 @@ name: Hydrogen
 options:
   bundleIdPrefix: com.thebrowser
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "27.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -48,7 +48,7 @@ targets:
         TWELVE_DATA_API_KEY: ""
         FX_API_KEY: ""
         TARGETED_DEVICE_FAMILY: "1,2"
-        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "27.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -75,6 +75,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Hydrogen Widgets
         INFOPLIST_KEY_NSExtensionPointIdentifier: com.apple.widgetkit-extension
-        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "27.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
