@@ -7,21 +7,19 @@ private struct Story: Identifiable {
     let group: String, section: String, headline: String, summary: String, source: String, url: String
 }
 
-private let editionNote = "Edition of 22 December 2026. Top stories are new; the other sections are older."
+private let editionNote = "Edition of 23 December 2026. Top stories are new; the other sections are older."
 
 private let stories: [Story] = [
-    Story(group: "TOP STORIES", section: "GULF", headline: "Iran says it struck at a US Patriot system in Kuwait",
-        summary: "This is Iran’s claim of a missile and drone attack on a US air base.", source: "Daily Digest", url: "https://dailydigest.com/archive/2026/12/22/"),
-    Story(group: "TOP STORIES", section: "IRAQ", headline: "Iraq’s prime minister says a drone hit a vehicle in the south",
-        summary: "The statement followed an Axios report of a US strike targeting Iranian elements.", source: "Reuters via Yahoo News", url: "https://www.yahoo.com/news/politics/articles/catching-eye-news-roundup-dec-080054060.html"),
-    Story(group: "TOP STORIES", section: "UKRAINE", headline: "Crimea rail link suspended after Ukrainian strikes",
-        summary: "Russia halted trains over the Kerch bridge after the railway section was damaged.", source: "10 Things", url: "https://www.10things.news/p/10-things-global-news-22nd-december"),
-    Story(group: "TOP STORIES", section: "UNITED NATIONS", headline: "Security Council backs Catherine Pollard as caretaker UN chief",
-        summary: "The council recommended the senior official amid a deadlock over the succession.", source: "KioskNews", url: "https://kiosknews.app/briefing/2026-12-22"),
-    Story(group: "TOP STORIES", section: "TECHNOLOGY", headline: "US House passes AI chip export bill 331-0",
-        summary: "The measure tightens controls on exports of advanced AI chips.", source: "Yahoo News", url: "https://www.yahoo.com/news/politics/articles/catching-eye-news-roundup-dec-080054060.html"),
-    Story(group: "TOP STORIES", section: "YEMEN", headline: "Houthis say Saudi strikes killed 10 in Sanaa",
-        summary: "The toll comes from the Houthis.", source: "Euronews", url: "https://www.euronews.com/video/2026/12/22/latest-news-bulletin-december-22nd-2026-morning"),
+    Story(group: "TOP STORIES", section: "ENERGY", headline: "Oil climbs amid new Houthi and tanker attacks",
+        summary: "Market reports say crude rose as Middle East attacks unsettled sentiment.", source: "Newsquawk", url: "https://newsquawk.com/headlines/daily-economic-release---23rd-december-2026"),
+    Story(group: "TOP STORIES", section: "IRAQ", headline: "Tanker at Iraqi ports reported hit by two drones",
+        summary: "The report rests on a single unnamed security source.", source: "Newsquawk", url: "https://newsquawk.com/headlines/daily-economic-release---23rd-december-2026"),
+    Story(group: "TOP STORIES", section: "KUWAIT", headline: "Kuwait’s army reportedly blames Iran for a drone attack",
+        summary: "The claim was relayed by Sabereen News and needs further confirmation.", source: "Newsquawk", url: "https://newsquawk.com/headlines/daily-economic-release---23rd-december-2026"),
+    Story(group: "TOP STORIES", section: "ECONOMY", headline: "US GDP, income and spending figures due today",
+        summary: "The releases include the third estimate of third-quarter GDP.", source: "WinCalendar", url: "https://www.wincalendar.com/Calendar/Date/December-23-2026"),
+    Story(group: "TOP STORIES", section: "SOUTH KOREA", headline: "Students plan march over Chief Justice impeachment",
+        summary: "About 5,000 university students are expected to rally in Seoul.", source: "SBS News", url: "https://news.sbs.co.kr/english/article.do?news_id=N1008905696"),
     Story(group: "TECHNOLOGY", section: "SOCIAL MEDIA", headline: "Instagram, Facebook, WhatsApp and Meta's AI agent Muse hit by outage",
           summary: "Thousands of US users reported problems; Meta said it was working to restore service as quickly as possible.", source: "Reuters", url: "https://www.reuters.com/technology/"),
     Story(group: "TECHNOLOGY", section: "AI", headline: "South Korea unveils free, government-backed AI service",

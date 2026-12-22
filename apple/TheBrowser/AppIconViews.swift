@@ -89,12 +89,12 @@ struct IconRenameSheet: View {
         NavigationStack {
             Form {
                 Section("Name") { TextField(choice.label, text: $name).onChange(of: name) { if $0.count > 24 { name = String($0.prefix(24)) } } }
-                Section("Colour tag") {
+                Section {
                     ScrollView(.horizontal) { HStack(spacing: 10) {
                         ForEach(tagHex, id: \.self) { h in Circle().fill(tagColour(h) ?? .gray).frame(width: 34, height: 34).overlay(Circle().stroke(Color.primary, lineWidth: colour == h ? 3 : 0)).onTapGesture { colour = h } }
                         Button("None") { colour = nil }
                     } }
-                } footer: { Text("Names and colours are for this gallery. The Home Screen label always says “Hydrogen”.") }
+                } header: { Text("Colour tag") } footer: { Text("Names and colours are for this gallery. The Home Screen label always says “Hydrogen”.") }
                 Section { Button("Reset", role: .destructive) { store.state.settings.features = IconLabels.reset(store.state.settings.features, choice.id); dismiss() } }
             }
             .navigationTitle("Rename “\(choice.label)”")
