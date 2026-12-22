@@ -288,7 +288,7 @@ private struct ShareCardImage: View {
 struct ShareCardSheet: View {
     let card: ShareCard
     @Environment(\.dismiss) private var dismiss
-    @State private var hideSites = false, hideStats = false, hideCats = false
+    @State private var hideSites = false; @State private var hideStats = false; @State private var hideCats = false
     @State private var image: Image?
     var body: some View {
         NavigationStack {

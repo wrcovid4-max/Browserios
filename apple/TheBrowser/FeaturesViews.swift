@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 /// Settings → Tabs, privacy & more: the iOS side of the settings added on Android in the missing-features pass.
 struct FeaturesSettingsView: View {
     @EnvironmentObject var store: BrowserStore
-    @State private var kw = "", nm = "", tpl = ""
-    @State private var exporting = false, importing = false
+    @State private var kw = ""; @State private var nm = ""; @State private var tpl = ""
+    @State private var exporting = false; @State private var importing = false
     @State private var syncFile = SyncFile(data: Data())
     private func bind<T>(_ kp: WritableKeyPath<FeatureSettings, T>, then: (() -> Void)? = nil) -> Binding<T> {
         Binding(get: { store.state.settings.features[keyPath: kp] }, set: { store.state.settings.features[keyPath: kp] = $0; then?() })
