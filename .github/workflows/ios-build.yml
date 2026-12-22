@@ -20,4 +20,6 @@ jobs:
       - name: Generate the unified Xcode project
         run: xcodegen generate --spec project.yml
       - name: Build Hydrogen for iOS Simulator
-        run: xcodebuild -project Hydrogen.xcodeproj -scheme Hydrogen -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+        run: |
+          set -o pipefail
+          xcodebuild -project Hydrogen.xcodeproj -scheme Hydrogen -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log || { grep -E 'error:' build.log | sort -u | head -10 | sed 's/^/::error::/'; exit 1; }
