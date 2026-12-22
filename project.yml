@@ -72,6 +72,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thebrowser.hydrogen.widgets
+        PRODUCT_NAME: HydrogenWidgets
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Hydrogen Widgets
         INFOPLIST_KEY_NSExtensionPointIdentifier: com.apple.widgetkit-extension
