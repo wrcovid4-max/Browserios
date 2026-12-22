@@ -124,7 +124,7 @@ struct ShortcutsSheet: View {
     ]
     var body: some View {
         NavigationStack {
-            List { ForEach(groups, id: \.0) { g in Section(g.0) { ForEach(g.1, id: \.0) { HStack { Text($0.0); Spacer(); Text($0.1).foregroundColor(.secondary) } } } } }
+            List { ForEach(groups, id: \.0) { g in Section(g.0) { ForEach(g.1, id: \.0) { row in HStack { Text(row.0); Spacer(); Text(row.1).foregroundColor(.secondary) } } } } }
                 .navigationTitle("Keyboard shortcuts").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
