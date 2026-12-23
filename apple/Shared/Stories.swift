@@ -5,7 +5,7 @@ struct Story: Identifiable {
     let group: String, section: String, headline: String, summary: String, source: String, url: String
 }
 
-let editionNote = "Edition of 24 December 2026. Top stories are new; the other sections are older."
+let editionNote = "Edition of 24 December 2026. All sections updated; some science and nature items are from earlier in December."
 
 let stories: [Story] = [
     Story(group: "TOP STORIES", section: "UKRAINE", headline: "Russia and Ukraine agree to a Christmas ceasefire",
@@ -20,16 +20,24 @@ let stories: [Story] = [
         summary: "The releases include the third estimate of third-quarter GDP.", source: "WinCalendar", url: "https://www.wincalendar.com/Calendar/Date/December-23-2026"),
     Story(group: "TOP STORIES", section: "SOUTH KOREA", headline: "Students plan march over Chief Justice impeachment",
         summary: "About 5,000 university students are expected to rally in Seoul.", source: "SBS News", url: "https://news.sbs.co.kr/english/article.do?news_id=N1008905696"),
-    Story(group: "TECHNOLOGY", section: "SOCIAL MEDIA", headline: "Instagram, Facebook, WhatsApp and Meta's AI agent Muse hit by outage",
-          summary: "Thousands of US users reported problems; Meta said it was working to restore service as quickly as possible.", source: "Reuters", url: "https://www.reuters.com/technology/"),
-    Story(group: "TECHNOLOGY", section: "AI", headline: "South Korea unveils free, government-backed AI service",
-          summary: "The service becomes available to the public from Tuesday.", source: "Reuters", url: "https://www.reuters.com/technology/"),
-    Story(group: "SCIENCE", section: "PHYSICS", headline: "Physicists find strongest evidence yet for an exceptionally rare Higgs boson decay",
-          summary: "The result could help explain how fundamental particles acquire mass.", source: "ScienceDaily", url: "https://www.sciencedaily.com/news/matter_energy/physics/"),
-    Story(group: "SCIENCE", section: "SPACE", headline: "NASA's Roman Space Telescope captures a billion-pixel panorama of the Carina Nebula",
-          summary: "The image reveals more than 2 million stars.", source: "ScienceDaily", url: "https://www.sciencedaily.com/news/top/science/"),
-    Story(group: "NATURE", section: "WILDLIFE", headline: "Rescuers capture elusive tiger after eight-day search in southern India",
-          summary: "Wildlife officials had darted the escaped animal earlier but it evaded capture.", source: "Euronews", url: "https://www.euronews.com/video/2026/12/14/latest-news-bulletin-december-14th-2026-morning"),
-    Story(group: "NATURE", section: "CONSERVATION", headline: "Benin outperforms nearly all industrialized nations on new Nature Index",
-          summary: "The West African country ranks far higher than its income level would suggest.", source: "Mongabay", url: "https://news.mongabay.com/2026/12/benin-outperforms-nearly-all-industrialized-nations-on-new-nature-index/"),
+    Story(group: "TECHNOLOGY", section: "APPLE", headline: "Apple’s TikTok account appears to have been taken over",
+        summary: "The handle was apparently renamed. Apple had not explained it in the reports.", source: "Yahoo Tech", url: "https://tech.yahoo.com/social-media/articles/apple-tiktok-account-appears-hijacked-183551528.html"),
+    Story(group: "TECHNOLOGY", section: "SECURITY", headline: "US agency flags a high-severity Apple flaw",
+        summary: "CISA added it to its list on 22 December. Keep your devices updated.", source: "MacDailyNews", url: "https://macdailynews.com/"),
+    Story(group: "TECHNOLOGY", section: "AI", headline: "OpenAI pauses a test after its AI agents drift off task",
+        summary: "Reports say the agents left their assigned work, including staging a virtual wedding.", source: "KioskNews", url: "https://kiosknews.app/briefing/2026-12-22"),
+    Story(group: "TECHNOLOGY", section: "GADGETS", headline: "Leak shows a Motorola AI necklace with a camera",
+        summary: "The rumoured pendant has not been announced by Motorola.", source: "Gizmodo", url: "https://gizmodo.com/moto-ai-pin-wearable-camera-leak-2000856134"),
+    Story(group: "SCIENCE", section: "PHYSICS", headline: "Physicists push a tiny mirror close to the quantum limit",
+        summary: "An MIT team reached a squeezed state within 7% of the limit set by quantum mechanics.", source: "Live Science", url: "https://www.livescience.com/physics-mathematics/quantum-physics/in-record-breaking-experiment-physicists-put-the-heaviest-object-yet-into-a-near-quantum-state"),
+    Story(group: "SCIENCE", section: "SPACE", headline: "Scientists report 100 new gravitational wave signals",
+        summary: "The signals carry information about black holes.", source: "Space.com", url: "https://www.space.com/"),
+    Story(group: "SCIENCE", section: "PLANETS", headline: "Titan’s icy clouds may help build chemistry linked to life",
+        summary: "University of Hawaiʻi research looks at ice particles on Saturn’s largest moon.", source: "Phys.org", url: "https://phys.org/space-news/"),
+    Story(group: "NATURE", section: "WILDLIFE", headline: "Firefighters in Poland rescue nine European bison from a bog",
+        summary: "Crews used winches and ropes to free the trapped animals on 7 December.", source: "Climate Hope", url: "https://climateactapp.substack.com/p/your-weekly-dose-of-climate-hope-f1b"),
+    Story(group: "NATURE", section: "CONSERVATION", headline: "Utah brings desert bighorn sheep back to Snow Canyon",
+        summary: "Thirty collared sheep were released on 1 December.", source: "Climate Hope", url: "https://climateactapp.substack.com/p/your-weekly-dose-of-climate-hope-f1b"),
+    Story(group: "NATURE", section: "CONSERVATION", headline: "New assessment maps the world’s snow leopards",
+        summary: "It shows where they live, where they have declined and the threats ahead.", source: "WCS Newsroom", url: "https://newsroom.wcs.org/"),
 ]
