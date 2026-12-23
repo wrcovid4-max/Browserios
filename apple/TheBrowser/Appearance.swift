@@ -87,7 +87,7 @@ struct AppearanceSettingsView: View {
             Section("Loading bar colour") {
                 let cur = store.state.settings.progressBarColor
                 ScrollView(.horizontal) { HStack {
-                    Button("Default") { store.state.settings.progressBarColor = "default" }.buttonStyle(.bordered)
+                    Button("Default") { store.state.settings.progressBarColor = "default" }.buttonStyle(.glass)
                     ForEach([0xFF0F7B76, 0xFF1A73E8, 0xFF6C5CE7, 0xFF2E7D32, 0xFFF57C00, 0xFFD93025, 0xFFE91E63, 0xFFF9AB00, 0xFF000000, 0xFFFFFFFF] as [Int64], id: \.self) { c in
                         let hex = String(format: "#%06X", Int(c & 0xFFFFFF))
                         Circle().fill(Color(argb: c)).overlay(Circle().stroke(Color.secondary.opacity(0.4))).frame(width: 30, height: 30)
@@ -111,7 +111,7 @@ struct AppearanceSettingsView: View {
                 Toggle("Let the background show through the sidebar", isOn: $store.state.settings.theme.applyToSidebar)
             }
             Section("Accent colour") {
-                ScrollView(.horizontal) { HStack { Button("Follow Space") { store.state.settings.theme.accentArgb = 0 }.buttonStyle(.bordered); swatches(ThemePresets.accents, selected: t.accentArgb) { store.state.settings.theme.accentArgb = $0 } } }
+                ScrollView(.horizontal) { HStack { Button("Follow Space") { store.state.settings.theme.accentArgb = 0 }.buttonStyle(.glass); swatches(ThemePresets.accents, selected: t.accentArgb) { store.state.settings.theme.accentArgb = $0 } } }
                 Button("Reset appearance", role: .destructive) { store.removeBackgroundImage(); store.state.settings.theme = ThemeSettings() }
             }
         }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Appearance")

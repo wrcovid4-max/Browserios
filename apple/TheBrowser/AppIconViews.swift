@@ -64,7 +64,7 @@ struct AppIconView: View {
                 }.padding(.horizontal)
             }
             Button { apply() } label: { Text(picked == applied ? "In use" : "Apply “\(name(pickedChoice))”").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(picked == applied).padding()
+                .buttonStyle(.glassProminent).controlSize(.large).disabled(picked == applied).padding()
         }
         .navigationTitle("App Icon")
         .sheet(item: $editing) { IconRenameSheet(choice: $0) }
