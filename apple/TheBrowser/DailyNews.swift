@@ -1,4 +1,5 @@
 import SwiftUI
+import Translation
 
 // MARK: - Content (TEST EDITION: refreshed by hand with each release, no live news feed yet)
 
@@ -196,7 +197,11 @@ private struct NewsPaperView: View {
     }
     private func note(_ s: String) -> some View { Text(s).font(.system(.callout, design: .serif).italic()).foregroundColor(ink) }
 
-    var body: some View {
+    @State private var showTranslation = false
+    @State private var translateText = ""
+
+    var body: some View { paperPage.translationPresentation(isPresented: $showTranslation, text: translateText) }
+    private var paperPage: some View {
         ZStack { paper.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -222,6 +227,7 @@ private struct NewsPaperView: View {
                                     Text("Read at \(st.source) ›").font(.system(size: 12, weight: .bold, design: .serif).italic()).foregroundColor(downColor).padding(.top, 2)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain)
+                            .contextMenu { Button("Translate", systemImage: "translate") { translateText = st.headline + ". " + st.summary; showTranslation = true } }
                             if i < list.count - 1 { rule(false) }
                         }
                     }
