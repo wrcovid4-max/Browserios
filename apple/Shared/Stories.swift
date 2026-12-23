@@ -5,9 +5,11 @@ struct Story: Identifiable {
     let group: String, section: String, headline: String, summary: String, source: String, url: String
 }
 
-let editionNote = "Edition of 23 December 2026. Top stories are new; the other sections are older."
+let editionNote = "Edition of 24 December 2026. Top stories are new; the other sections are older."
 
 let stories: [Story] = [
+    Story(group: "TOP STORIES", section: "UKRAINE", headline: "Russia and Ukraine agree to a Christmas ceasefire",
+        summary: "A three-day pause for 24 to 26 December was agreed after US-mediated contacts.", source: "Yahoo News", url: "https://sg.news.yahoo.com/latest-news-bulletin-december-21st-060032647.html"),
     Story(group: "TOP STORIES", section: "ENERGY", headline: "Oil climbs amid new Houthi and tanker attacks",
         summary: "Market reports say crude rose as Middle East attacks unsettled sentiment.", source: "Newsquawk", url: "https://newsquawk.com/headlines/daily-economic-release---23rd-december-2026"),
     Story(group: "TOP STORIES", section: "IRAQ", headline: "Tanker at Iraqi ports reported hit by two drones",

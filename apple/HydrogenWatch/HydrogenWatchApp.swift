@@ -3,7 +3,7 @@ import SwiftUI
 struct Headlines: View {
     var body: some View {
         NavigationStack {
-            List(stories) { s in
+            List { ForEach(stories.map(\.group).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { group in Section(group.capitalized) { ForEach(stories.filter { $0.group == group }) { s in
                 NavigationLink {
                     ScrollView { VStack(alignment: .leading, spacing: 8) {
                         Text(s.headline).font(.headline)
@@ -13,7 +13,7 @@ struct Headlines: View {
                 } label: {
                     VStack(alignment: .leading) { Text(s.section).font(.caption2).foregroundStyle(.secondary); Text(s.headline) }
                 }
-            }
+            } } } }
             .navigationTitle("Daily Paper")
         }
     }
