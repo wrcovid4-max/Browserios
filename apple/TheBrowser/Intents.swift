@@ -105,5 +105,6 @@ struct HydrogenShortcuts: AppShortcutsProvider {
         AppShortcut(intent: SwitchSpaceIntent(), phrases: ["Switch Space in \(.applicationName)"], shortTitle: "Switch Space", systemImageName: "square.grid.2x2")
         AppShortcut(intent: AskGeminiIntent(), phrases: ["Ask Hydrogen in \(.applicationName)"], shortTitle: "Ask Hydrogen", systemImageName: "sparkles")
         AppShortcut(intent: LockPrivateTabsIntent(), phrases: ["Lock private tabs in \(.applicationName)"], shortTitle: "Lock Private Tabs", systemImageName: "lock")
+        AppShortcut(intent: TodaysHeadlinesIntent(), phrases: ["Today's headlines in \(.applicationName)", "Read the news in \(.applicationName)"], shortTitle: "Headlines", systemImageName: "newspaper")
     }
 }
