@@ -334,6 +334,7 @@ struct DetailView: View {
                     Button("Save for offline reading") { store.saveOffline() }
                     Button("Clip to research note") { store.clipToNote(nil) }
                     Button("Print") { store.activeSession?.printPage() }
+                    PageToolsButtons(session: store.activeSession)
                     Button("Open in Little window") { if let u = store.activeTab?.url, !u.isEmpty { openWindow(id: "little", value: u) } }
                     Button("Open in split view") { store.state.splitTabId = store.state.activeTabId }
                     Button("View archived copy") { if let u = store.activeTab?.url, u.hasPrefix("http") { store.navigate("https://web.archive.org/web/" + u, inNewTab: true) } }

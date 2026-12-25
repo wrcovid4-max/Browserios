@@ -18,6 +18,7 @@ targets:
       path: Hydrogen-Info.plist
       properties:
         CFBundleDisplayName: Hydrogen
+        NSPhotoLibraryAddUsageDescription: Save a screenshot of a web page to Photos.
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
           UISceneConfigurations:
