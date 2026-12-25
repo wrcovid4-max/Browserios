@@ -5,11 +5,11 @@ import WebKit
 
 extension View {
     @ViewBuilder func glassCapsule(tint: Color? = nil) -> some View {
-        if let tint { self.background(tint.opacity(0.35), in: Capsule()).glassEffect(.regular, in: Capsule()) }
-        else { self.glassEffect(.regular, in: Capsule()) }
+        if let tint { self.background(tint.opacity(0.35), in: Capsule()).appPanel(in: Capsule()) }
+        else { self.appPanel(in: Capsule()) }
     }
     @ViewBuilder func glassRounded(_ r: CGFloat = 16) -> some View {
-        self.glassEffect(.regular, in: RoundedRectangle(cornerRadius: r))
+        self.appPanel(in: RoundedRectangle(cornerRadius: r))
     }
 }
 
@@ -490,13 +490,13 @@ struct InterstitialView: View {
                     Text(block.title).font(.title).bold().foregroundColor(.white)
                     Text(block.explanation).foregroundColor(.white.opacity(0.9))
                     Text(block.host).font(.footnote).foregroundColor(.white.opacity(0.7))
-                    Button("Back to safety") { store.blockBack(tabId) }.buttonStyle(.glassProminent).tint(.white).foregroundColor(.black)
+                    Button("Back to safety") { store.blockBack(tabId) }.appButton(prominent: true).tint(.white).foregroundColor(.black)
                     Button(details ? "Hide details" : "Why was this blocked?") { details.toggle() }.foregroundColor(.white)
                     if details {
                         ForEach(block.details, id: \.self) { Text("• \($0)").font(.footnote).foregroundColor(.white.opacity(0.85)) }
                         if block.proceed != nil {
                             if !confirm { Button("I understand the risk — continue anyway") { confirm = true }.foregroundColor(Color(red: 1, green: 0.7, blue: 0.67)) }
-                            else { Button("Continue to \(block.host) (unsafe)", role: .destructive) { store.blockProceed(tabId) }.buttonStyle(.glassProminent) }
+                            else { Button("Continue to \(block.host) (unsafe)", role: .destructive) { store.blockProceed(tabId) }.appButton(prominent: true) }
                         } else { Text(block.kind == "cert" ? "TheBrowser never bypasses certificate validation on Apple platforms." : "Bypassing is disabled in Strict mode.").font(.footnote).foregroundColor(.white.opacity(0.8)) }
                     }
                 }.padding(24).frame(maxWidth: 560)
@@ -512,7 +512,7 @@ struct PrivateLockView: View {
             Text("🔒").font(.system(size: 56))
             Text("Private tabs are locked").font(.title2)
             Text("Unlock with Face ID, Touch ID or your passcode.").font(.footnote).foregroundColor(.secondary)
-            Button("Unlock") { Task { await store.unlockPrivate() } }.buttonStyle(.glassProminent)
+            Button("Unlock") { Task { await store.unlockPrivate() } }.appButton(prominent: true)
             Button("Clear all private sessions", role: .destructive) { store.clearAllPrivate() }
             Text("Private browsing doesn't hide your activity from websites, your network or your internet provider.").font(.caption2).foregroundColor(.secondary).multilineTextAlignment(.center).padding(.top, 12)
         }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(.regularMaterial)
@@ -565,7 +565,7 @@ struct PermissionSheet: View {
             Text("Allow \(URL(string: prompt.origin)?.host ?? prompt.origin)?").font(.title3).bold()
             ForEach(prompt.kinds, id: \.self) { k in if let p = PermissionKinds.of(k) { Text("• \(p.label): this site \(p.reason)").font(.callout) } }
             Text(prompt.isPrivate ? "Private tab: your choice lasts only until private sessions are cleared." : "Choose how long to allow it. You can change this later in Settings → Permissions.").font(.footnote).foregroundColor(.secondary)
-            Button("Allow this time") { prompt.decide("once") }.buttonStyle(.glassProminent)
+            Button("Allow this time") { prompt.decide("once") }.appButton(prominent: true)
             if !prompt.isPrivate { Button("Allow for 24 hours") { prompt.decide("day") } }
             Button("Always allow on this site") { prompt.decide("always") }
             Button("Block") { prompt.decide("block") }

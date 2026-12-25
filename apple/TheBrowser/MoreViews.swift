@@ -107,7 +107,7 @@ struct MiniPlayerBar: View {
                     Button { store.mediaSeek(10) } label: { Image(systemName: "goforward.10") }.accessibilityLabel("Forward 10 seconds")
                 }
             }
-            .padding(10).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16)).shadow(radius: 4).frame(maxWidth: 480).padding(.horizontal, 12).padding(.bottom, 64)
+            .padding(10).appPanel(in: RoundedRectangle(cornerRadius: 16)).shadow(radius: 4).frame(maxWidth: 480).padding(.horizontal, 12).padding(.bottom, 64)
         }
     }
 }

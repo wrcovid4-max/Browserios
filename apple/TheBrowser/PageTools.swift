@@ -1,7 +1,9 @@
 import SwiftUI
 import UIKit
 import WebKit
+#if os(iOS)
 import QuickLook
+#endif
 
 /// Android parity: find in page, desktop site and page screenshot.
 struct PageToolsButtons: View {
@@ -9,8 +11,12 @@ struct PageToolsButtons: View {
     var body: some View {
         Button("Find in page", systemImage: "text.magnifyingglass") { session?.findInPage() }
         Button("Desktop / mobile site", systemImage: "desktopcomputer") { session?.toggleDesktopSite() }
+#if os(iOS)
         Button("Mark up with Pencil", systemImage: "pencil.tip.crop.circle") { session?.markUp() }
+#endif
+#if os(iOS)
         Button("Screenshot to Photos", systemImage: "camera.viewfinder") { session?.saveScreenshot() }
+#endif
     }
 }
 
@@ -26,13 +32,16 @@ extension WebSession {
         webView.reload()
     }
 
+#if os(iOS)
     @MainActor func saveScreenshot() {
         webView.takeSnapshot(with: nil) { image, _ in
             if let image { UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil) }
         }
     }
+#endif
 }
 
+#if os(iOS)
 extension WebSession {
     @MainActor func markUp() {
         webView.takeSnapshot(with: nil) { image, _ in
@@ -67,3 +76,4 @@ extension WebSession {
         if let image = UIImage(contentsOfFile: modifiedContentsURL.path) { UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil) }
     }
 }
+#endif

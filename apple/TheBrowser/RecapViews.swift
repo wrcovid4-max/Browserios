@@ -242,7 +242,7 @@ struct StoryPlayer: View {
         .confirmationDialog("Share a card", isPresented: $pickCard) { ForEach(cards) { c in Button(c.title) { share = c } } }
         .sheet(item: $share) { ShareCardSheet(card: $0) }
         #if os(iOS)
-        .statusBarHidden(true)
+        .appStatusBar(hidden: true)
         #endif
     }
 }

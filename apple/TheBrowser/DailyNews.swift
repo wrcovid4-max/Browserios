@@ -1,5 +1,7 @@
 import SwiftUI
+#if os(iOS)
 import Translation
+#endif
 
 // MARK: - Content (TEST EDITION: refreshed by hand with each release, no live news feed yet)
 
@@ -200,7 +202,7 @@ private struct NewsPaperView: View {
     @State private var showTranslation = false
     @State private var translateText = ""
 
-    var body: some View { paperPage.translationPresentation(isPresented: $showTranslation, text: translateText) }
+    var body: some View { paperPage.appTranslation(isPresented: $showTranslation, text: translateText) }
     private var paperPage: some View {
         ZStack { paper.ignoresSafeArea()
             ScrollView {

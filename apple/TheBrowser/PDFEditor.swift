@@ -182,7 +182,7 @@ private struct EditorBody: View {
                             Button("Page ↑") { model.moveCurrent(-1) }; Button("Page ↓") { model.moveCurrent(1) }
                             Button("Delete page", role: .destructive) { model.deleteCurrent() }
                             Button("Add PDF…") { importing = true }
-                        }.buttonStyle(.glass).padding(.horizontal)
+                        }.appButton().padding(.horizontal)
                     }
                     Text("Forms: tap a field to fill it. Edits are saved into a copy; the original is never changed.").font(.caption2).foregroundColor(.secondary)
                 }.padding(.vertical, 6).background(.ultraThinMaterial)

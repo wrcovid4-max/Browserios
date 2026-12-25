@@ -48,7 +48,9 @@ struct HomeMenuEditor: View {
     }
     private func tick() {
         #if canImport(UIKit)
+#if os(iOS)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+#endif
         #endif
     }
     var body: some View {
