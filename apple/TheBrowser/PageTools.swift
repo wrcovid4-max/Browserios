@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import QuickLook
 
 /// Android parity: find in page, desktop site and page screenshot.
 struct PageToolsButtons: View {
@@ -8,6 +9,7 @@ struct PageToolsButtons: View {
     var body: some View {
         Button("Find in page", systemImage: "text.magnifyingglass") { session?.findInPage() }
         Button("Desktop / mobile site", systemImage: "desktopcomputer") { session?.toggleDesktopSite() }
+        Button("Mark up with Pencil", systemImage: "pencil.tip.crop.circle") { session?.markUp() }
         Button("Screenshot to Photos", systemImage: "camera.viewfinder") { session?.saveScreenshot() }
     }
 }
@@ -28,5 +30,40 @@ extension WebSession {
         webView.takeSnapshot(with: nil) { image, _ in
             if let image { UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil) }
         }
+    }
+}
+
+extension WebSession {
+    @MainActor func markUp() {
+        webView.takeSnapshot(with: nil) { image, _ in
+            if let image { MarkupPreview.show(image) }
+        }
+    }
+}
+
+/// iPad: opens a picture of the page in the system markup editor.
+@MainActor final class MarkupPreview: NSObject, @preconcurrency QLPreviewControllerDataSource, @preconcurrency QLPreviewControllerDelegate {
+    private static var current: MarkupPreview?
+    private let url: URL
+    private init(url: URL) { self.url = url }
+
+    static func show(_ image: UIImage) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Page.png")
+        guard let data = image.pngData(), (try? data.write(to: url)) != nil else { return }
+        var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        let source = MarkupPreview(url: url)
+        current = source
+        let preview = QLPreviewController()
+        preview.dataSource = source
+        preview.delegate = source
+        top?.present(preview, animated: true)
+    }
+
+    func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+    func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url as NSURL }
+    func previewController(_ controller: QLPreviewController, editingModeFor previewItem: QLPreviewItem) -> QLPreviewItemEditingMode { .createCopy }
+    func previewController(_ controller: QLPreviewController, didSaveEditedCopyOf previewItem: QLPreviewItem, at modifiedContentsURL: URL) {
+        if let image = UIImage(contentsOfFile: modifiedContentsURL.path) { UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil) }
     }
 }

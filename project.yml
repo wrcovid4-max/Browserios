@@ -5,6 +5,7 @@ options:
     iOS: "27.0"
 settings:
   base:
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: YES
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "4"
