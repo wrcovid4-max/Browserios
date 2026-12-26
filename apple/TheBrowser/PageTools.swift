@@ -8,7 +8,12 @@ import QuickLook
 /// Android parity: find in page, desktop site and page screenshot.
 struct PageToolsButtons: View {
     let session: WebSession?
+    @EnvironmentObject private var store: BrowserStore
     var body: some View {
+        Button("Reopen closed tab", systemImage: "arrow.uturn.backward") { store.reopenClosedTab() }
+            .keyboardShortcut("t", modifiers: [.command, .shift])
+            .disabled(store.recentlyClosed.isEmpty)
+        Button("Hide distracting items (on / off)", systemImage: "eye.slash") { session?.toggleHideItems() }
         Button("Find in page", systemImage: "text.magnifyingglass") { session?.findInPage() }
         Button("Desktop / mobile site", systemImage: "desktopcomputer") { session?.toggleDesktopSite() }
 #if os(iOS)
@@ -89,5 +94,26 @@ struct OnscreenPage: ViewModifier {
             activity.webpageURL = url
             activity.title = store.activeTab?.title
         }
+    }
+}
+
+extension WebSession {
+    /// Android parity: while on, tapping part of a page hides it. Reload brings it back.
+    @MainActor func toggleHideItems() {
+        webView.evaluateJavaScript("""
+        (function () {
+          if (window.__hydrogenHide) {
+            document.removeEventListener('click', window.__hydrogenHide, true);
+            window.__hydrogenHide = null;
+            return;
+          }
+          window.__hydrogenHide = function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.target.style.setProperty('display', 'none', 'important');
+          };
+          document.addEventListener('click', window.__hydrogenHide, true);
+        })();
+        """, completionHandler: nil)
     }
 }

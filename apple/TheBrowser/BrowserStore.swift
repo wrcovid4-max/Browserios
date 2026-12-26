@@ -382,8 +382,17 @@ final class BrowserStore: ObservableObject {
         update(id) { $0.isHidden = hide ? true : nil }
     }
 
+    /// Addresses of closed normal tabs, newest last. Private tabs are never kept.
+    @Published var recentlyClosed: [String] = []
+
+    func reopenClosedTab() {
+        guard let url = recentlyClosed.popLast() else { return }
+        _ = newTab(url: url, openCommandBar: false)
+    }
+
     func close(_ id: String) {
         guard let t = tab(id) else { return }
+        if !t.isPrivate && !t.url.isEmpty { recentlyClosed = Array((recentlyClosed + [t.url]).suffix(25)) }
         sessions[id] = nil; pageShield[id] = nil; thumbs[id] = nil; securityBlocks[id] = nil
         state.tabs.removeAll { $0.id == id }
         if state.activeTabId == id { state.activeTabId = state.tabs.filter { $0.spaceId == t.spaceId }.max { $0.lastActive < $1.lastActive }?.id }
