@@ -10,6 +10,7 @@ struct PageToolsButtons: View {
     let session: WebSession?
     @EnvironmentObject private var store: BrowserStore
     var body: some View {
+        Button("Write with AI", systemImage: "square.and.pencil") { WriteWithAIView.show() }
         Button("Connection speed test", systemImage: "speedometer") { SpeedTest.run() }
         Button("Reopen closed tab", systemImage: "arrow.uturn.backward") { store.reopenClosedTab() }
             .keyboardShortcut("t", modifiers: [.command, .shift])
