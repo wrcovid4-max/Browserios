@@ -13,6 +13,10 @@ struct PageToolsButtons: View {
         if let url = session?.webView.url {
             ShareLink(item: url) { Label("Send to another device", systemImage: "square.and.arrow.up") }
         }
+        Button("Watch price and stock", systemImage: "tag") { session?.watchPrice() }
+        Button("Track your order", systemImage: "shippingbox") {
+            OrdersView.show { url in _ = store.newTab(url: url, openCommandBar: false) }
+        }
         Button("Write with AI", systemImage: "square.and.pencil") { WriteWithAIView.show() }
         Button("Connection speed test", systemImage: "speedometer") { SpeedTest.run() }
         Button("Reopen closed tab", systemImage: "arrow.uturn.backward") { store.reopenClosedTab() }
