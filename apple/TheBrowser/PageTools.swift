@@ -13,6 +13,10 @@ struct PageToolsButtons: View {
         if let url = session?.webView.url {
             ShareLink(item: url) { Label("Send to another device", systemImage: "square.and.arrow.up") }
         }
+        Button("Find in colour", systemImage: "highlighter") { session?.findInColour() }
+        // Placeholders: both need Apple capabilities this build doesn't have.
+        Button("Private DNS (needs Apple approval)", systemImage: "network.badge.shield.half.filled") {}
+        Button("Sync between devices (needs Apple approval)", systemImage: "arrow.triangle.2.circlepath.icloud") {}
         Button("Watch price and stock", systemImage: "tag") { session?.watchPrice() }
         Button("Track your order", systemImage: "shippingbox") {
             OrdersView.show { url in _ = store.newTab(url: url, openCommandBar: false) }
