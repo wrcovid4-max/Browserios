@@ -1,5 +1,6 @@
 name: Hydrogen
 options:
+  xcodeVersion: "27.1"
   bundleIdPrefix: com.thebrowser
   deploymentTarget:
     iOS: "27.0"

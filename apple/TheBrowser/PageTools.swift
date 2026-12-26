@@ -10,6 +10,7 @@ struct PageToolsButtons: View {
     let session: WebSession?
     @EnvironmentObject private var store: BrowserStore
     var body: some View {
+        Button("Connection speed test", systemImage: "speedometer") { SpeedTest.run() }
         Button("Reopen closed tab", systemImage: "arrow.uturn.backward") { store.reopenClosedTab() }
             .keyboardShortcut("t", modifiers: [.command, .shift])
             .disabled(store.recentlyClosed.isEmpty)
@@ -115,5 +116,27 @@ extension WebSession {
           document.addEventListener('click', window.__hydrogenHide, true);
         })();
         """, completionHandler: nil)
+    }
+}
+
+/// Android parity: a rough download speed check (fetches 10 MB from Cloudflare).
+@MainActor enum SpeedTest {
+    static func run() {
+        var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        let alert = UIAlertController(title: "Connection speed", message: "Testing…", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Close", style: .cancel))
+        top?.present(alert, animated: true)
+        Task { @MainActor in
+            guard let url = URL(string: "https://speed.cloudflare.com/__down?bytes=10000000") else { return }
+            let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)
+            let start = Date()
+            if let (data, _) = try? await URLSession.shared.data(for: request) {
+                let seconds = max(Date().timeIntervalSince(start), 0.001)
+                alert.message = String(format: "About %.1f Mbps download", Double(data.count) * 8 / 1_000_000 / seconds)
+            } else {
+                alert.message = "Couldn't test the connection."
+            }
+        }
     }
 }
