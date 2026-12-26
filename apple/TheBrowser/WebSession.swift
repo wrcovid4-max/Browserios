@@ -96,6 +96,7 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         config.allowsPictureInPictureMediaPlayback = true
         #endif
         webView = WKWebView(frame: .zero, configuration: config)
+        SummaryTap.shared.install(on: webView)
         super.init()
         bridge.session = self
         webView.navigationDelegate = self

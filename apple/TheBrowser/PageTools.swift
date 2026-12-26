@@ -10,6 +10,9 @@ struct PageToolsButtons: View {
     let session: WebSession?
     @EnvironmentObject private var store: BrowserStore
     var body: some View {
+        if let url = session?.webView.url {
+            ShareLink(item: url) { Label("Send to another device", systemImage: "square.and.arrow.up") }
+        }
         Button("Write with AI", systemImage: "square.and.pencil") { WriteWithAIView.show() }
         Button("Connection speed test", systemImage: "speedometer") { SpeedTest.run() }
         Button("Reopen closed tab", systemImage: "arrow.uturn.backward") { store.reopenClosedTab() }
