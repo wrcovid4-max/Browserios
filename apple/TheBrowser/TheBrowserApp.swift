@@ -7,7 +7,7 @@ struct HydrogenApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView().modifier(OnscreenPage())
                 .environmentObject(store)
                 .onOpenURL { url in handle(url) }
                 .onChange(of: phase) { new in if new == .background { store.appBackgrounded(); WidgetSnapshot.write(bookmarks: store.state.bookmarks, history: store.state.history.filter { !$0.url.isEmpty }, enabled: !store.state.settings.features.disableHistory); RecapNotifications.reschedule(store.recap, store.state.settings.features) } } // locks private tabs and the vault

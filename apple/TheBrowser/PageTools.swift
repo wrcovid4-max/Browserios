@@ -77,3 +77,17 @@ extension WebSession {
     }
 }
 #endif
+
+struct OnscreenPage: ViewModifier {
+    @EnvironmentObject private var store: BrowserStore
+    private var url: URL? {
+        guard let tab = store.activeTab, !tab.isPrivate, let url = URL(string: tab.url), url.scheme == "https" else { return nil }
+        return url
+    }
+    func body(content: Content) -> some View {
+        content.userActivity(NSUserActivityTypeBrowsingWeb, isActive: url != nil) { activity in
+            activity.webpageURL = url
+            activity.title = store.activeTab?.title
+        }
+    }
+}
