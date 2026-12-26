@@ -202,7 +202,17 @@ private struct NewsPaperView: View {
     @State private var showTranslation = false
     @State private var translateText = ""
 
-    var body: some View { paperPage.appTranslation(isPresented: $showTranslation, text: translateText) }
+    var body: some View {
+        FoldSplit { paperPage } side: {
+            List(stories) { story in
+                VStack(alignment: .leading) {
+                    Text(story.section).font(.caption).foregroundStyle(.secondary)
+                    Text(story.headline).font(.system(.body, design: .serif))
+                }
+            }
+        }
+        .appTranslation(isPresented: $showTranslation, text: translateText)
+    }
     private var paperPage: some View {
         ZStack { paper.ignoresSafeArea()
             ScrollView {
