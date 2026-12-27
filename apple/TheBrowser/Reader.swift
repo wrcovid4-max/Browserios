@@ -7,6 +7,7 @@ struct ReaderArticle: Codable, Hashable {
     var html: String
     var text: String
     var baseUrl: String
+    var article: Bool? = nil   // the page says it is an article (missing in copies saved earlier)
     var wordCount: Int { text.split(whereSeparator: { $0.isWhitespace }).count }
     var minutes: Int { max(1, Int((Double(wordCount) / 230).rounded())) }
 }
@@ -40,13 +41,25 @@ enum Reader {
   });
   n.querySelectorAll('a').forEach(function(a){ if(a.href) a.setAttribute('href',a.href); });
   var h1=document.querySelector('h1');
-  return JSON.stringify({title:(h1&&h1.innerText.trim())||document.title,html:n.innerHTML,text:(best.innerText||'').trim(),baseUrl:location.href});
+  var og=document.querySelector('meta[property="og:type"]');
+  var marked=(og&&og.content==='article')||document.querySelectorAll('article').length===1;
+  document.querySelectorAll('script[type="application/ld+json"]').forEach(function(j){
+    if(/"(NewsArticle|Article|BlogPosting|TechArticle|ScholarlyArticle|ReportageNewsArticle)"/.test(j.textContent)) marked=true;
+  });
+  return JSON.stringify({title:(h1&&h1.innerText.trim())||document.title,html:n.innerHTML,text:(best.innerText||'').trim(),baseUrl:location.href,article:!!marked&&score(best)>=600});
 })()
 """#
 
     static func parse(_ raw: String) -> ReaderArticle? {
         guard let d = raw.data(using: .utf8), let a = try? JSONDecoder().decode(ReaderArticle.self, from: d), a.wordCount >= 20 else { return nil }
         return a
+    }
+
+    /// Automatic Reader view opens only real articles: the page says it is one, it is long enough, and it isn't a front page.
+    static func worthAutoOpening(_ url: String, _ a: ReaderArticle) -> Bool {
+        guard url.hasPrefix("http://") || url.hasPrefix("https://"), let c = URLComponents(string: url) else { return false }
+        if (c.path.isEmpty || c.path == "/") && c.query == nil { return false }
+        return a.article == true && a.wordCount >= 250
     }
 
     private static func esc(_ s: String) -> String {
@@ -119,6 +132,9 @@ struct ReaderView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Done") { speaker.stopSpeaking(at: .immediate); dismiss() } }
                     ToolbarItemGroup(placement: .primaryAction) {
+                        Button(s.features.autoReader ? "Auto ✓" : "Auto off") { store.state.settings.features.autoReader.toggle() }
+                            .accessibilityLabel("Open articles in Reader view automatically")
+                            .accessibilityValue(s.features.autoReader ? "On" : "Off")
                         Button { store.state.settings.readerFontPx = max(12, s.readerFontPx - 2) } label: { Text("A−") }
                         Button { store.state.settings.readerFontPx = min(32, s.readerFontPx + 2) } label: { Text("A+") }
                         Button { store.state.settings.readerLineHeight = s.readerLineHeight >= 2 ? 1.4 : s.readerLineHeight + 0.2 } label: { Image(systemName: "arrow.up.and.down.text.horizontal") }

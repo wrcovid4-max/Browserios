@@ -13,6 +13,20 @@ struct ThemeSettings: Codable, Hashable {
     var accentArgb: Int64 = 0
 }
 
+/// The typeface used by Hydrogen's own screens (websites keep theirs).
+enum AppFont {
+    static let key = "appFont"
+    static let options = [("default", "Default"), ("serif", "Serif"), ("rounded", "Rounded"), ("mono", "Monospace")]
+    static func design(_ id: String) -> Font.Design? {
+        switch id {
+        case "serif": .serif
+        case "rounded": .rounded
+        case "mono": .monospaced
+        default: nil
+        }
+    }
+}
+
 enum ThemePresets {
     static let gradients: [(name: String, a: Int64, b: Int64)] = [("Aurora", 0xFF6C5CE7, 0xFF00B894), ("Sunset", 0xFFFF7675, 0xFFFDCB6E), ("Ocean", 0xFF0984E3, 0xFF74B9FF), ("Forest", 0xFF00B894, 0xFF55EFC4), ("Berry", 0xFFE84393, 0xFF6C5CE7), ("Slate", 0xFF2D3436, 0xFF636E72), ("Peach", 0xFFFAB1A0, 0xFFFFEAA7), ("Midnight", 0xFF0B1030, 0xFF16235A)]
     static let colours: [Int64] = [0xFFF5F5F8, 0xFFFFF8E1, 0xFFE3F2FD, 0xFFE8F5E9, 0xFFFCE4EC, 0xFF1B1B1F, 0xFF0B1030, 0xFF263238]
@@ -44,15 +58,44 @@ struct ThemedBackground: View {
 struct AppearanceSettingsView: View {
     @EnvironmentObject var store: BrowserStore
     @State private var picking = false
+    @AppStorage(AppFont.key) private var appFont = "default"
     var body: some View {
         let t = store.state.settings.theme
         Form {
-            Section { NavigationLink("App Icon") { AppIconView() }; NavigationLink("Customise Home menu") { HomeMenuEditor() } } header: { Text("Personalise") }
-            Section("Loading and search") {
-                Toggle("Show fun facts while loading", isOn: $store.state.settings.funFacts)
-                Toggle("Open well-known sites directly (type \"youtube\")", isOn: $store.state.settings.searchToPage)
-                Toggle("Block Google AI Overviews", isOn: $store.state.settings.blockAiOverviews)
+            Section {
+                NavigationLink("App Icon") { AppIconView() }
+                Picker("Font", selection: $appFont) { ForEach(AppFont.options, id: \.0) { Text($0.1).tag($0.0) } }
+            } header: { Text("Personalise") } footer: { Text("The font applies to Hydrogen's own screens. Websites keep theirs.") }
+            Section("Background") {
+                Picker("Style", selection: $store.state.settings.theme.mode) { Text("Default").tag("default"); Text("Colour").tag("color"); Text("Gradient").tag("gradient"); Text("Picture").tag("image") }.pickerStyle(.segmented)
+                if t.mode == "color" { swatches(ThemePresets.colours, selected: t.colorArgb) { store.state.settings.theme.colorArgb = $0 } }
+                if t.mode == "gradient" { ScrollView(.horizontal) { HStack { ForEach(ThemePresets.gradients, id: \.name) { g in RoundedRectangle(cornerRadius: 10).fill(LinearGradient(colors: [Color(argb: g.a), Color(argb: g.b)], startPoint: .leading, endPoint: .trailing)).frame(width: 56, height: 34).overlay(t.gradientA == g.a && t.gradientB == g.b ? Text("✓").foregroundColor(.white) : nil).onTapGesture { store.state.settings.theme.gradientA = g.a; store.state.settings.theme.gradientB = g.b } } } } }
+                if t.mode == "image" {
+                    HStack { Button(t.imageFile == nil ? "Choose picture" : "Change picture") { picking = true }; if t.imageFile != nil { Button("Remove", role: .destructive) { store.removeBackgroundImage() } } }
+                    HStack { Text("Darken"); Slider(value: $store.state.settings.theme.imageDim, in: 0...0.8) }
+                    Text("The picture is copied into this app and never leaves your device.").font(.caption2)
+                }
+                Toggle("Tint with the active Space's colour", isOn: $store.state.settings.theme.useSpaceColour)
+                Toggle("Let the background show through the sidebar", isOn: $store.state.settings.theme.applyToSidebar)
             }
+            Section("Accent colour") {
+                ScrollView(.horizontal) { HStack { Button("Follow Space") { store.state.settings.theme.accentArgb = 0 }.appButton(); swatches(ThemePresets.accents, selected: t.accentArgb) { store.state.settings.theme.accentArgb = $0 } } }
+                Button("Reset appearance", role: .destructive) { store.removeBackgroundImage(); store.state.settings.theme = ThemeSettings(); appFont = "default" }
+            }
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Appearance")
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.image]) { r in if case .success(let u) = r { store.setBackgroundImage(u) } }
+    }
+    private func swatches(_ list: [Int64], selected: Int64, _ pick: @escaping (Int64) -> Void) -> some View {
+        HStack { ForEach(list, id: \.self) { c in Circle().fill(Color(argb: c)).frame(width: 30, height: 30).overlay(selected == c ? Text("✓").foregroundColor(.white) : nil).onTapGesture { pick(c) } } }
+    }
+}
+
+/// Settings → Toolbar & Home: the search bar, the Home menu and what you see while a page loads.
+struct LayoutSettingsView: View {
+    @EnvironmentObject var store: BrowserStore
+    var body: some View {
+        Form {
+            Section("Home") { NavigationLink("Customise Home menu") { HomeMenuEditor() } }
             Section("Search bar") {
                 Picker("Position", selection: $store.state.settings.searchBarPosition) { Text("Top").tag("top"); Text("Bottom").tag("bottom") }.pickerStyle(.segmented)
                 Picker("Style", selection: $store.state.settings.searchBarStyle) { Text("Standard").tag("standard"); Text("Compact").tag("compact"); Text("Compact + page colour").tag("compact_color") }
@@ -71,7 +114,10 @@ struct AppearanceSettingsView: View {
                 }
                 Text("Compact shows just the site name in a slim pill. With page colour, the pill takes the colour of the website you are on; that colour is read from the page on this device only.").font(.caption2)
             }
+            Section("Address bar") { Toggle("Expand long links automatically", isOn: $store.state.settings.features.autoExpandAddressBar) }
+            NetworkSpeedSection()
             Section("Loading indicator") {
+                Toggle("Show fun facts while loading", isOn: $store.state.settings.funFacts)
                 Picker("Style", selection: $store.state.settings.progressStyle) { Text("Wavy bar").tag("bar"); Text("Circle on loading screen").tag("circle"); Text("Fill logo").tag("fill") }
                 Text("Circle draws a wavy circle around the logo and the fun fact on the loading screen. The bar still shows for loads that have no loading screen.").font(.caption2)
                 if store.state.settings.progressStyle == "fill" {
@@ -82,15 +128,6 @@ struct AppearanceSettingsView: View {
                                  useAppIcon: store.state.settings.fillUsesAppIcon)
                     }.frame(maxWidth: .infinity)
                 }
-            }
-            Section("Default page zoom") {
-                HStack {
-                    Slider(value: Binding(get: { Double(store.state.settings.defaultZoom) }, set: { store.state.settings.defaultZoom = Int($0) }), in: 50...200, step: 5,
-                           onEditingChanged: { editing in if !editing { store.refreshShield() } })
-                    Text("\(store.state.settings.defaultZoom)%").frame(width: 56, alignment: .trailing).monospacedDigit()
-                }
-                Button("Reset to 100%") { store.state.settings.defaultZoom = 100; store.refreshShield() }
-                Text("Makes text bigger or smaller on every website, from 50% to 200%. Applies to open pages as well.").font(.caption2)
             }
             Section("Loading bar colour") {
                 let cur = store.state.settings.progressBarColor
@@ -110,26 +147,33 @@ struct AppearanceSettingsView: View {
             .disabled(store.state.settings.progressStyle == "fill")
             .grayscale(store.state.settings.progressStyle == "fill" ? 1 : 0)
             .opacity(store.state.settings.progressStyle == "fill" ? 0.4 : 1)
-            Section("Background") {
-                Picker("Style", selection: $store.state.settings.theme.mode) { Text("Default").tag("default"); Text("Colour").tag("color"); Text("Gradient").tag("gradient"); Text("Picture").tag("image") }.pickerStyle(.segmented)
-                if t.mode == "color" { swatches(ThemePresets.colours, selected: t.colorArgb) { store.state.settings.theme.colorArgb = $0 } }
-                if t.mode == "gradient" { ScrollView(.horizontal) { HStack { ForEach(ThemePresets.gradients, id: \.name) { g in RoundedRectangle(cornerRadius: 10).fill(LinearGradient(colors: [Color(argb: g.a), Color(argb: g.b)], startPoint: .leading, endPoint: .trailing)).frame(width: 56, height: 34).overlay(t.gradientA == g.a && t.gradientB == g.b ? Text("✓").foregroundColor(.white) : nil).onTapGesture { store.state.settings.theme.gradientA = g.a; store.state.settings.theme.gradientB = g.b } } } } }
-                if t.mode == "image" {
-                    HStack { Button(t.imageFile == nil ? "Choose picture" : "Change picture") { picking = true }; if t.imageFile != nil { Button("Remove", role: .destructive) { store.removeBackgroundImage() } } }
-                    HStack { Text("Darken"); Slider(value: $store.state.settings.theme.imageDim, in: 0...0.8) }
-                    Text("The picture is copied into this app and never leaves your device.").font(.caption2)
-                }
-                Toggle("Tint with the active Space's colour", isOn: $store.state.settings.theme.useSpaceColour)
-                Toggle("Let the background show through the sidebar", isOn: $store.state.settings.theme.applyToSidebar)
-            }
-            Section("Accent colour") {
-                ScrollView(.horizontal) { HStack { Button("Follow Space") { store.state.settings.theme.accentArgb = 0 }.appButton(); swatches(ThemePresets.accents, selected: t.accentArgb) { store.state.settings.theme.accentArgb = $0 } } }
-                Button("Reset appearance", role: .destructive) { store.removeBackgroundImage(); store.state.settings.theme = ThemeSettings() }
-            }
-        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Appearance")
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.image]) { r in if case .success(let u) = r { store.setBackgroundImage(u) } }
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Toolbar & Home")
     }
-    private func swatches(_ list: [Int64], selected: Int64, _ pick: @escaping (Int64) -> Void) -> some View {
-        HStack { ForEach(list, id: \.self) { c in Circle().fill(Color(argb: c)).frame(width: 30, height: 30).overlay(selected == c ? Text("✓").foregroundColor(.white) : nil).onTapGesture { pick(c) } } }
+}
+
+/// Settings → Website appearance: how every website looks.
+struct WebsiteAppearanceSettingsView: View {
+    @EnvironmentObject var store: BrowserStore
+    private func look<T>(_ kp: WritableKeyPath<SiteAppearance, T>) -> Binding<T> {
+        Binding(get: { store.state.settings.features.globalAppearance[keyPath: kp] }, set: { store.state.settings.features.globalAppearance[keyPath: kp] = $0; store.reapplySiteAppearance() })
+    }
+    var body: some View {
+        Form {
+            Section("All websites") {
+                Picker("Font", selection: look(\.fontFamily)) { Text("Page's own").tag(""); Text("Georgia").tag("Georgia"); Text("Verdana").tag("Verdana"); Text("Courier").tag("'Courier New'") }
+                Stepper("Text size \(store.state.settings.features.globalAppearance.fontScalePercent)%", value: look(\.fontScalePercent), in: 50...300, step: 10)
+                Toggle("Dark webpages (photos keep their colours)", isOn: look(\.darkPage))
+                Button("Reset website appearance", role: .destructive) { store.state.settings.features.globalAppearance = SiteAppearance(); store.state.settings.features.siteAppearance = [:]; store.reapplySiteAppearance() }
+            }
+            Section("Default page zoom") {
+                HStack {
+                    Slider(value: Binding(get: { Double(store.state.settings.defaultZoom) }, set: { store.state.settings.defaultZoom = Int($0) }), in: 50...200, step: 5,
+                           onEditingChanged: { editing in if !editing { store.refreshShield() } })
+                    Text("\(store.state.settings.defaultZoom)%").frame(width: 56, alignment: .trailing).monospacedDigit()
+                }
+                Button("Reset to 100%") { store.state.settings.defaultZoom = 100; store.refreshShield() }
+                Text("Makes text bigger or smaller on every website, from 50% to 200%. Applies to open pages as well.").font(.caption2)
+            }
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Website appearance")
     }
 }

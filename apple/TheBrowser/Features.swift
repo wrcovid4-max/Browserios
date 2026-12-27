@@ -46,6 +46,7 @@ struct FeatureSettings: Codable, Hashable {
     var blockCookieBanners = false
     var readerFont = "default"            // default | serif | mono
     var readerJustify = false
+    var autoReader = false                // open articles in Reader view by itself
     var playbackSpeed = 1.0
     var miniPlayer = true
     var appLinks = "ask"
@@ -64,7 +65,7 @@ struct FeatureSettings: Codable, Hashable {
     init() {}
     enum Keys: String, CodingKey {
         case tabSwitcherView, tabSwitcherSort, alwaysPrivate, disableHistory, disableBookmarks, excludeAdultFromHistory, privateSpaceIds
-        case siteSearchShortcuts, doubleTapSpaceSiteSearch, globalAppearance, siteAppearance, blockCookieBanners, readerFont, readerJustify
+        case siteSearchShortcuts, doubleTapSpaceSiteSearch, globalAppearance, siteAppearance, blockCookieBanners, readerFont, readerJustify, autoReader
         case playbackSpeed, miniPlayer, appLinks, syncBookmarks, syncSpaces, syncSettings, recapNotifyWeekly, recapNotifyAnnual
         case recapNotifyAchievements, autoExpandAddressBar, homeMenuIncluded, menuSettingsPage, iconNames, iconColours
     }
@@ -76,6 +77,7 @@ struct FeatureSettings: Codable, Hashable {
         siteSearchShortcuts = c.value(.siteSearchShortcuts, SiteSearch.defaults); doubleTapSpaceSiteSearch = c.value(.doubleTapSpaceSiteSearch, true)
         globalAppearance = c.value(.globalAppearance, SiteAppearance()); siteAppearance = c.value(.siteAppearance, [:])
         blockCookieBanners = c.value(.blockCookieBanners, false); readerFont = c.value(.readerFont, "default"); readerJustify = c.value(.readerJustify, false)
+        autoReader = c.value(.autoReader, false)
         playbackSpeed = c.value(.playbackSpeed, 1.0); miniPlayer = c.value(.miniPlayer, true); appLinks = c.value(.appLinks, "ask")
         syncBookmarks = c.value(.syncBookmarks, true); syncSpaces = c.value(.syncSpaces, true); syncSettings = c.value(.syncSettings, true)
         recapNotifyWeekly = c.value(.recapNotifyWeekly, false); recapNotifyAnnual = c.value(.recapNotifyAnnual, false)

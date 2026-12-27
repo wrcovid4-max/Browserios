@@ -201,15 +201,32 @@ struct PrivacySettingsView: View {
     @EnvironmentObject var store: BrowserStore
     var body: some View {
         Form {
-            Section("Search") {
-                Picker("Search engine", selection: $store.state.settings.searchEngine) { ForEach(SearchEngines.all, id: \.id) { Text($0.name).tag($0.id) } }
-                Toggle("Search suggestions (sends typing to your search engine)", isOn: $store.state.settings.searchSuggestions)
-            }
             Section("Private browsing") {
                 Toggle("Lock private tabs when I leave the app (Face ID / Touch ID / passcode)", isOn: $store.state.settings.privateAutoLock)
                 HStack { Button("Lock now") { store.lockPrivate() }; Button("Clear all private sessions", role: .destructive) { store.clearAllPrivate() } }
                 Text("Private tabs use a non-persistent WebKit store that is deleted when the last one closes: no history, no saved cookies or site data, no saved permissions, no extensions, no sync, no password saving, and nothing from them goes to Gemini. It does NOT make you anonymous: websites, your network and your internet provider can still see your activity.").font(.caption2)
             }
+            Section {
+                Toggle("Always Private Mode", isOn: $store.state.settings.features.alwaysPrivate)
+                Toggle("Disable History", isOn: $store.state.settings.features.disableHistory)
+                Toggle("Disable Bookmarks", isOn: $store.state.settings.features.disableBookmarks)
+                Toggle("Keep adult websites out of history", isOn: $store.state.settings.features.excludeAdultFromHistory)
+                ForEach(store.state.spaces) { sp in
+                    Toggle("\(sp.emoji) \(sp.name) is a Private Space", isOn: Binding(get: { store.state.settings.features.privateSpaceIds.contains(sp.id) }, set: { on in
+                        var l = store.state.settings.features.privateSpaceIds; l.removeAll { $0 == sp.id }; if on { l.append(sp.id) }; store.state.settings.features.privateSpaceIds = l }))
+                }
+            } header: { Text("History and private mode") } footer: { Text("Private browsing data never reaches history, bookmarks, recaps or sync. Private Spaces are never synced.") }
+            Section("Secure DNS") {
+                Text("Encrypted DNS is a system setting on Apple platforms (a DNS settings profile or your router). WKWebView can't set it per app.").font(.footnote)
+            }
+        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Privacy")
+    }
+}
+
+/// Toolbar network speed (Settings → Toolbar & Home).
+struct NetworkSpeedSection: View {
+    @EnvironmentObject var store: BrowserStore
+    var body: some View {
             Section("Network speed in the toolbar") {
                 Picker("Mode", selection: Binding(get: { store.state.settings.netSpeed.mode }, set: { store.state.settings.netSpeed.mode = $0; store.netSpeed.apply(store.state.settings.netSpeed) })) { Text("Off").tag("off"); Text("Measured speed").tag("measured") }.pickerStyle(.segmented)
                 Text("Measured speed downloads about 2 MB from the test server every \(store.state.settings.netSpeed.intervalSeconds) s; that server sees your IP and it uses data. Apple platforms give apps no Wi-Fi link-rate API, so only measured mode exists here.").font(.caption2)
@@ -217,11 +234,6 @@ struct PrivacySettingsView: View {
                 TextField("HTTPS test file URL", text: $store.state.settings.netSpeed.testUrl).onSubmit { store.netSpeed.apply(store.state.settings.netSpeed) }
                 if !store.netSpeed.detail.isEmpty && store.state.settings.netSpeed.mode != "off" { Text(store.netSpeed.detail).font(.caption2) }
             }
-            Section("Secure DNS") {
-                Text("Encrypted DNS is a system setting on Apple platforms (a DNS settings profile or your router). WKWebView can't set it per app.").font(.footnote)
-            }
-            Section("Little windows") { Toggle("Open links from other apps in a Little window", isOn: $store.state.settings.littleWindowForExternal) }
-        }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Privacy")
     }
 }
 
@@ -244,6 +256,9 @@ struct SyncSettingsView: View {
     @State private var exporting = false
     @State private var importing = false
     @State private var exportText = ""
+    @State private var exportingShared = false
+    @State private var importingShared = false
+    @State private var syncFile = SyncFile(data: Data())
     var body: some View {
         Form {
             Section { Text("Local-first, no account. Save a sync file into a folder you already sync (iCloud Drive, Google Drive, Dropbox) and import it on another device, including Android: the format and encryption are shared. Merging adds missing items; existing items are kept.").font(.footnote) }
@@ -256,6 +271,19 @@ struct SyncSettingsView: View {
                 SecureField("Passphrase (optional, encrypts the file)", text: $pass)
                 HStack { Button("Export sync file") { exportText = store.exportSync(scope, passphrase: pass) ?? ""; exporting = true }; Button("Import & merge") { importing = true } }
                 if let status { Text(status).font(.footnote) }
+            }
+            Section {
+                Toggle("Bookmarks", isOn: $store.state.settings.features.syncBookmarks); Toggle("Spaces (never Private Spaces)", isOn: $store.state.settings.features.syncSpaces); Toggle("Compatible settings", isOn: $store.state.settings.features.syncSettings)
+                Button("Export sync file…") { syncFile = SyncFile(data: store.sharedSyncExport()); exportingShared = true }
+                Button("Merge from sync file…") { importingShared = true }
+            } header: { Text("Shared sync format") } footer: { Text("A versioned file Hydrogen on Android and iOS can share. Keep it in a folder you already sync (Files, iCloud Drive). Nothing is sent to a server.") }
+            // Each file dialog needs its own view; two on the same view cancel each other out.
+            .fileExporter(isPresented: $exportingShared, document: syncFile, contentType: .json, defaultFilename: "hydrogen-sync") { _ in }
+            .fileImporter(isPresented: $importingShared, allowedContentTypes: [.json]) { r in
+                if case .success(let url) = r {
+                    let ok = url.startAccessingSecurityScopedResource(); defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                    store.banner = (try? Data(contentsOf: url)).map { store.sharedSyncMerge($0) } ?? "Couldn't read that file."
+                }
             }
         }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Sync")
         .fileExporter(isPresented: $exporting, document: TextDocument(exportText), contentType: .json, defaultFilename: "thebrowser-sync") { _ in status = "Exported." }

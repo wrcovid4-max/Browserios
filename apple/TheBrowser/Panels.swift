@@ -56,32 +56,60 @@ struct SettingsView: View {
     @EnvironmentObject var store: BrowserStore
     @Environment(\.dismiss) private var dismiss
     @State private var infoSection: String?
-    static let sections: [(id: String, title: String, icon: String)] = [
-        ("appearance", "Appearance", "paintpalette"), ("security", "Security & Privacy", "shield.lefthalf.filled"), ("spaces", "Spaces", "square.grid.2x2"), ("profiles", "Profiles", "person.2"),
-        ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
-        ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("import", "Import from another browser", "square.and.arrow.down"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
-        ("reading", "Reading list", "book"), ("privacy", "Privacy", "eyeglasses"),
-        ("recap", "Recaps & achievements", "medal"), ("features", "Tabs, privacy & more", "slider.horizontal.3"), ("site", "Site settings", "globe"), ("gemini", "Hydrogen AI", "sparkles"), ("dailynews", "Daily Hydrogen", "newspaper"), ("sync", "Sync", "arrow.triangle.2.circlepath"), ("about", "About", "info.circle"),
+    @State private var query = ""
+    // Kept apart from store.settingsSection, which also decides whether the sheet is open: going back to the list must not close it.
+    @State private var selected: String?
+    static let groups: [(name: String, sections: [(id: String, title: String, icon: String)])] = [
+        ("Look & feel", [("appearance", "Appearance", "paintpalette"), ("layout", "Toolbar & Home", "rectangle.topthird.inset.filled"), ("website", "Website appearance", "textformat.size"), ("site", "Site settings", "globe")]),
+        ("Browsing", [("browsing", "Browsing", "safari"), ("features", "Tabs & input", "square.on.square"), ("spaces", "Spaces", "square.grid.2x2"), ("profiles", "Profiles", "person.2"), ("routing", "Air Traffic Control", "arrow.triangle.branch")]),
+        ("Privacy & security", [("security", "Security", "shield.lefthalf.filled"), ("privacy", "Privacy", "eyeglasses"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key")]),
+        ("Your content", [("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"), ("reading", "Reading list", "book"), ("import", "Import from another browser", "square.and.arrow.down"), ("recap", "Recaps & achievements", "medal")]),
+        ("AI", [("gemini", "Hydrogen AI", "sparkles")]),
+        ("Devices & app", [("sync", "Sync", "arrow.triangle.2.circlepath"), ("dailynews", "Daily Hydrogen", "newspaper"), ("about", "About", "info.circle")]),
     ]
+    static let sections = groups.flatMap { $0.sections }
     var body: some View {
         NavigationSplitView {
-            List(Self.sections, id: \.id, selection: Binding(get: { store.settingsSection }, set: { store.settingsSection = $0 })) { s in
-                    HStack(spacing: 8) {
-                        Label(s.title, systemImage: s.icon)
-                        Spacer(minLength: 4)
-                        Button { infoSection = s.id } label: {
-                            Image(systemName: "info.circle").foregroundStyle(.secondary)
+            List(selection: $selected) {
+                if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    ForEach(Self.groups, id: \.name) { group in
+                        Section(group.name) {
+                            ForEach(group.sections, id: \.id) { s in
+                                HStack(spacing: 8) {
+                                    Label(s.title, systemImage: s.icon)
+                                    Spacer(minLength: 4)
+                                    Button { infoSection = s.id } label: {
+                                        Image(systemName: "info.circle").foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel("About " + s.title)
+                                }
+                                .tag(s.id)
+                            }
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("About " + s.title)
                     }
-                    .tag(s.id)
+                } else {
+                    let hits = SettingsIndex.search(query)
+                    if hits.isEmpty { Text("No settings match \"\(query)\".").foregroundStyle(.secondary) }
+                    ForEach(hits, id: \.title) { hit in
+                        Button { selected = hit.section; query = "" } label: {
+                            VStack(alignment: .leading) {
+                                Text(hit.title).foregroundStyle(.primary)
+                                Text(SettingsIndex.path(hit.section)).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
-                .navigationTitle("Settings")
+            }
+            .searchable(text: $query, prompt: "Search settings")
+            .navigationTitle("Settings")
         } detail: {
             Group {
-                switch store.settingsSection ?? "appearance" {
+                switch selected ?? "appearance" {
                 case "appearance": AppearanceSettingsView()
+                case "layout": LayoutSettingsView()
+                case "website": WebsiteAppearanceSettingsView()
+                case "browsing": BrowsingSettingsView()
                 case "security": SecurityCentreView()
                 case "spaces": SpacesSettingsView()
                 case "profiles": ProfilesSettingsView()
@@ -107,6 +135,8 @@ struct SettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .frame(minWidth: 640, minHeight: 560)
+        .onAppear { selected = store.settingsSection }
+        .onChange(of: store.settingsSection) { _, new in if let new { selected = new } }
         .alert("About " + (Self.sections.first(where: { $0.id == infoSection })?.title ?? "Settings"),
                isPresented: Binding(get: { infoSection != nil }, set: { if !$0 { infoSection = nil } }),
                presenting: infoSection) { _ in
@@ -118,7 +148,13 @@ struct SettingsView: View {
 
     private func sectionInfo(_ id: String) -> String {
         switch id {
-        case "appearance": return "Customise Hydrogen's background, colours, sidebar and browser appearance. These settings change the app interface, not websites."
+        case "appearance": return "Customise Hydrogen's font, background, colours, sidebar and app icon. These settings change the app interface, not websites."
+        case "layout": return "Arrange the search bar and Home menu, and choose what you see while a page loads."
+        case "website": return "Change the font, text size, zoom and dark mode of the websites you visit."
+        case "site": return "Change protection and appearance for the website you have open."
+        case "browsing": return "Search engine and shortcuts, links, Reader view and media playback."
+        case "features": return "Choose how the tab switcher looks and sorts."
+        case "recap": return "Weekly and yearly recaps of your browsing, counted only on this device, and your achievements."
         case "security": return "Review protection levels, HTTPS behaviour, connection checks, permissions and security events. Unsupported WebKit capabilities are identified rather than represented as active protection."
         case "spaces": return "Organise tabs into separate Spaces. Each Space can use its own Profile and visual identity."
         case "profiles": return "Profiles keep browsing identities and website data separate. Switching Profiles does not silently transfer a site's login session."

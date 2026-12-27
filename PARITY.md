@@ -6,11 +6,11 @@ Last compared: 27 December 2026. Found by searching both codebases, so it may no
 - Fill logo loading style, with the Hydrogen mark or the chosen app icon (start level goes by connection type; iOS has no speed estimate)
 - Mini Player: close, swipe away, turn off on all sites
 - Home menu: grouped options, more actions, "Specific page" for the Settings entry
+- Settings grouped into Android's sections, with settings search
+- App-wide font (Default, Serif, Rounded, Monospace), and "Same font as Hydrogen" in Daily Hydrogen
+- Open articles in Reader view automatically (off by default)
 
 ## Still missing on iOS
-- Settings reorganised into Android's sections, and settings search
-- App-wide font, and "Same font as Hydrogen" in Daily Hydrogen
-- Open articles in Reader view automatically
 - Find in page highlight colour
 - Google Docs focus mode
 - Summarise with a gesture

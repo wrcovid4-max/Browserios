@@ -4,10 +4,12 @@ import SwiftUI
 struct HydrogenApp: App {
     @StateObject private var store = BrowserStore.shared
     @Environment(\.scenePhase) private var phase
+    @AppStorage(AppFont.key) private var appFont = "default"
 
     var body: some Scene {
         WindowGroup {
             ContentView().modifier(OnscreenPage())
+                .fontDesign(AppFont.design(appFont))
                 .environmentObject(store)
                 .onOpenURL { url in handle(url) }
                 .onChange(of: phase) { new in if new == .background { store.appBackgrounded(); WidgetSnapshot.write(bookmarks: store.state.bookmarks, history: store.state.history.filter { !$0.url.isEmpty }, enabled: !store.state.settings.features.disableHistory); RecapNotifications.reschedule(store.recap, store.state.settings.features) } } // locks private tabs and the vault
@@ -29,7 +31,7 @@ struct HydrogenApp: App {
         }
         // Little-Arc-style lightweight windows (iPadOS 26 windowing, macOS, visionOS)
         WindowGroup(id: "little", for: String.self) { $url in
-            if let url { LittleWindowView(url: url).environmentObject(store) }
+            if let url { LittleWindowView(url: url).environmentObject(store).fontDesign(AppFont.design(appFont)) }
         }
     }
 

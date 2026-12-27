@@ -64,6 +64,7 @@ final class BrowserStore: ObservableObject {
     let downloads = DownloadCenter()
     let netSpeed = NetSpeedMonitor()
     private var sessions: [String: WebSession] = [:]
+    private var autoReaderShown: [String: String] = [:] // tab → last address opened by itself, so closing it stays closed
     private var saveTask: Task<Void, Never>?
     private var ruleList: WKContentRuleList?
     private var privateStore: WKWebsiteDataStore?
@@ -327,6 +328,7 @@ final class BrowserStore: ObservableObject {
             self.recapVisit(id, url)
             self.applySiteAppearance(id, url)
             self.finishUnblockedReload(id)
+            self.maybeAutoReader(id, url)
         } }
         s.onShieldEvent = { [weak self] e, host in Task { @MainActor in
             guard let self else { return }
@@ -656,6 +658,23 @@ final class BrowserStore: ObservableObject {
             state.bookmarks.append(Bookmark(id: UUID().uuidString, profileId: pid, url: t.url, title: t.displayTitle))
             recapChange { RecapRecorder.bookmark(&$0, nowMs: nowMillis()) }
         }
+    }
+
+    private func maybeAutoReader(_ tabId: String, _ url: String) {
+        guard state.settings.features.autoReader, tabId == state.activeTabId, autoReaderShown[tabId] != url else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(700)) // give the page a moment to fill in its text
+            guard canAutoOpen(tabId), let s = sessions[tabId], let a = Reader.parse(await s.evaluateString(Reader.extractJS)) else { return }
+            // The person may have moved on while the text was being read.
+            guard a.baseUrl.prefix(while: { $0 != "#" }) == url.prefix(while: { $0 != "#" }), Reader.worthAutoOpening(url, a), canAutoOpen(tabId) else { return }
+            autoReaderShown[tabId] = url
+            reader = a
+        }
+    }
+
+    private func canAutoOpen(_ tabId: String) -> Bool {
+        state.settings.features.autoReader && tabId == state.activeTabId && reader == nil && settingsSection == nil
+            && !tabSwitcherOpen && !commandBarOpen && !siteInfoOpen
     }
 
     func openReader() {

@@ -156,6 +156,7 @@ private struct DailyNewsModifier: ViewModifier {
                         .overlay(Rectangle().stroke(ink, lineWidth: 2))
                         .onTapGesture { popup = false; paperOpen = true }
                     }
+                    .fontDesign(nil)
                 }
             }
             .fullScreenCover(isPresented: Binding(get: { paperOpen && paperEnabled }, set: { paperOpen = $0 })) { NewsPaperView(onClose: { paperOpen = false }, onOpenLink: { url in paperOpen = false; onOpenLink(url) }) }
@@ -204,6 +205,8 @@ private struct NewsPaperView: View {
     @AppStorage("paperLook") private var lookName = "Cream"
     @AppStorage("paperFont") private var fontName = "Newspaper"
     @AppStorage("paperSize") private var sizeName = "Normal"
+    @AppStorage("paperSyncFont") private var syncFont = false
+    @AppStorage(AppFont.key) private var appFont = "default"
     @State private var translateText = ""
 
     var body: some View {
@@ -216,7 +219,8 @@ private struct NewsPaperView: View {
             }
         }
         .appTranslation(isPresented: $showTranslation, text: translateText)
-        .id(lookName + fontName + sizeName)
+        .id(lookName + fontName + sizeName + appFont + String(syncFont))
+        .fontDesign(nil) // the paper chooses its own typeface
         .sheet(isPresented: $showCustomise) {
             NavigationStack {
                 Form { PaperCustomiseSection() }

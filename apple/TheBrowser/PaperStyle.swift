@@ -35,8 +35,10 @@ struct PaperLook {
         default: 1
         }
     }
+    private static var synced: Bool { UserDefaults.standard.bool(forKey: "paperSyncFont") }
     private static var design: Font.Design {
-        switch fontName {
+        if synced { return AppFont.design(UserDefaults.standard.string(forKey: AppFont.key) ?? "default") ?? .default }
+        return switch fontName {
         case "Simple": .default
         case "Typewriter": .monospaced
         default: .serif
@@ -44,13 +46,13 @@ struct PaperLook {
     }
 
     static func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        fontName == "Handwritten"
+        fontName == "Handwritten" && !synced
             ? .custom("SnellRoundhand", size: size * scale).weight(weight)
             : .system(size: size * scale, weight: weight, design: design)
     }
 
     static func font(_ style: Font.TextStyle) -> Font {
-        if fontName != "Handwritten" && scale == 1 { return .system(style, design: design) }
+        if (synced || fontName != "Handwritten") && scale == 1 { return .system(style, design: design) }
         let points: CGFloat = switch style {
         case .title: 28
         case .headline, .body: 17
@@ -70,11 +72,14 @@ struct PaperCustomiseSection: View {
     @AppStorage("paperLook") private var look = "Cream"
     @AppStorage("paperFont") private var fontName = "Newspaper"
     @AppStorage("paperSize") private var size = "Normal"
+    @AppStorage("paperSyncFont") private var syncFont = false
+    @AppStorage(AppFont.key) private var appFont = "default"
 
     var body: some View {
         Section("Customise the paper") {
             Picker("Background", selection: $look) { ForEach(PaperLook.names, id: \.self) { Text($0) } }
-            Picker("Font", selection: $fontName) { ForEach(PaperLook.fonts, id: \.self) { Text($0) } }
+            Toggle("Same font as Hydrogen", isOn: $syncFont)
+            Picker("Font", selection: $fontName) { ForEach(PaperLook.fonts, id: \.self) { Text($0) } }.disabled(syncFont)
             Picker("Text size", selection: $size) { ForEach(PaperLook.sizes, id: \.self) { Text($0) } }
             VStack(alignment: .leading, spacing: 6) {
                 Text("This is an example headline").font(PaperLook.font(size: 20, weight: .bold))
@@ -84,7 +89,8 @@ struct PaperCustomiseSection: View {
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(PaperLook.current.paper, in: RoundedRectangle(cornerRadius: 12))
-            .id(look + fontName + size)
+            .fontDesign(nil)
+            .id(look + fontName + size + appFont + String(syncFont))
         }
     }
 }
