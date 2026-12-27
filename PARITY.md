@@ -12,12 +12,12 @@ Last compared: 27 December 2026. Found by searching both codebases, so it may no
 - Hide bars while scrolling (off by default)
 - Choose, hide and reorder toolbar buttons (either side of the address bar)
 - Link preview window on long press
+- Recent pages on Home
 
 ## Still missing on iOS
 - Find in page highlight colour
 - Google Docs focus mode
 - Summarise with a gesture
-- Recent pages on Home
 - Tab hover preview
 - Daily Hydrogen: what a company link opens, story order
 - Shared folders
