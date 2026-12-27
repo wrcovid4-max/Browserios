@@ -115,10 +115,10 @@ private func matches(_ text: String, _ pattern: String, group: Int = 0) -> [Stri
 
 // MARK: - Popup + paper
 
-private let paper = Color(red: 0.95, green: 0.925, blue: 0.855)
-private let ink = Color(red: 0.11, green: 0.10, blue: 0.086)
-private let upColor = Color(red: 0.18, green: 0.35, blue: 0.18)
-private let downColor = Color(red: 0.55, green: 0.165, blue: 0.12)
+private var paper: Color { PaperLook.current.paper }
+private var ink: Color { PaperLook.current.ink }
+private var upColor: Color { PaperLook.current.up }
+private var downColor: Color { PaperLook.current.down }
 
 extension View {
     /// First time Home is shown each day, pops up "Daily Business News"; tapping it opens the paper.
@@ -144,13 +144,13 @@ private struct DailyNewsModifier: ViewModifier {
                         Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { popup = false }
                         VStack(spacing: 8) {
                             Text("📰").font(.system(size: 36))
-                            Text("Daily Business News").font(.system(.title, design: .serif).bold()).foregroundColor(ink).multilineTextAlignment(.center)
+                            Text("Daily Business News").font(PaperLook.font(.title).bold()).foregroundColor(ink).multilineTextAlignment(.center)
                             Rectangle().fill(ink).frame(height: 1)
                             Text("Good morning. Today's top stories, the US markets and the dollar are ready.")
-                                .font(.system(.subheadline, design: .serif)).foregroundColor(ink).multilineTextAlignment(.center)
-                            Text("TAP TO READ TODAY'S EDITION").font(.system(.caption, design: .serif).bold()).foregroundColor(paper)
+                                .font(PaperLook.font(.subheadline)).foregroundColor(ink).multilineTextAlignment(.center)
+                            Text("TAP TO READ TODAY'S EDITION").font(PaperLook.font(.caption).bold()).foregroundColor(paper)
                                 .padding(.horizontal, 14).padding(.vertical, 8).background(ink).padding(.top, 6)
-                            Button("Not now") { popup = false }.font(.system(.footnote, design: .serif)).foregroundColor(ink.opacity(0.7))
+                            Button("Not now") { popup = false }.font(PaperLook.font(.footnote)).foregroundColor(ink.opacity(0.7))
                         }
                         .padding(22).frame(maxWidth: 340).background(paper)
                         .overlay(Rectangle().stroke(ink, lineWidth: 2))
@@ -165,7 +165,7 @@ private struct DailyNewsModifier: ViewModifier {
 private struct SectionBar: View {
     let title: String
     var body: some View {
-        Text(title).font(.system(.footnote, design: .serif).bold()).tracking(3).foregroundColor(paper)
+        Text(title).font(PaperLook.font(.footnote).bold()).tracking(3).foregroundColor(paper)
             .frame(maxWidth: .infinity).padding(.vertical, 4).background(ink).padding(.top, 14).padding(.bottom, 4)
     }
 }
@@ -190,16 +190,20 @@ private struct NewsPaperView: View {
             HStack(spacing: 6) {
                 ForEach(options, id: \.self) { o in
                     Button { pick(o) } label: {
-                        Text(o).font(.system(.caption, design: .serif).bold()).foregroundColor(o == selected ? paper : ink)
+                        Text(o).font(PaperLook.font(.caption).bold()).foregroundColor(o == selected ? paper : ink)
                             .padding(.horizontal, 12).padding(.vertical, 6).background(o == selected ? ink : Color.clear).overlay(Rectangle().stroke(ink, lineWidth: 1))
                     }.buttonStyle(.plain)
                 }
             }
         }
     }
-    private func note(_ s: String) -> some View { Text(s).font(.system(.callout, design: .serif).italic()).foregroundColor(ink) }
+    private func note(_ s: String) -> some View { Text(s).font(PaperLook.font(.callout).italic()).foregroundColor(ink) }
 
     @State private var showTranslation = false
+    @State private var showCustomise = false
+    @AppStorage("paperLook") private var lookName = "Cream"
+    @AppStorage("paperFont") private var fontName = "Newspaper"
+    @AppStorage("paperSize") private var sizeName = "Normal"
     @State private var translateText = ""
 
     var body: some View {
@@ -207,23 +211,32 @@ private struct NewsPaperView: View {
             List(stories) { story in
                 VStack(alignment: .leading) {
                     Text(story.section).font(.caption).foregroundStyle(.secondary)
-                    Text(story.headline).font(.system(.body, design: .serif))
+                    Text(story.headline).font(PaperLook.font(.body))
                 }
             }
         }
         .appTranslation(isPresented: $showTranslation, text: translateText)
+        .id(lookName + fontName + sizeName)
+        .sheet(isPresented: $showCustomise) {
+            NavigationStack {
+                Form { PaperCustomiseSection() }
+                    .navigationTitle("Customise")
+                    .toolbar { Button("Done", systemImage: "xmark") { showCustomise = false }.tint(.primary) }
+            }
+        }
     }
     private var paperPage: some View {
         ZStack { paper.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack { Text("Vol. I · Test Edition").font(.system(.caption2, design: .serif).italic()); Spacer()
-                        Button("✕ Close", action: onClose).font(.system(.callout, design: .serif)) }.foregroundColor(ink)
-                    Text("The Hydrogen Daily").font(.system(size: 30, weight: .black, design: .serif)).foregroundColor(ink)
+                    HStack { Text("Vol. I · Test Edition").font(PaperLook.font(.caption2).italic()); Spacer()
+                        Button("Customise") { showCustomise = true }.font(PaperLook.font(.footnote)).tint(.primary)
+                        Button("✕ Close", action: onClose).font(PaperLook.font(.callout)) }.foregroundColor(ink)
+                    Text("The Hydrogen Daily").font(PaperLook.font(size: 30, weight: .black)).foregroundColor(ink)
                         .frame(maxWidth: .infinity).minimumScaleFactor(0.5).lineLimit(1)
-                    Text("DAILY BUSINESS NEWS").font(.system(.caption, design: .serif)).tracking(4).foregroundColor(ink).frame(maxWidth: .infinity)
+                    Text("DAILY BUSINESS NEWS").font(PaperLook.font(.caption)).tracking(4).foregroundColor(ink).frame(maxWidth: .infinity)
                     rule(true)
-                    Text(dateLine).font(.system(.caption, design: .serif)).foregroundColor(ink).frame(maxWidth: .infinity)
+                    Text(dateLine).font(PaperLook.font(.caption)).foregroundColor(ink).frame(maxWidth: .infinity)
                     rule(false)
 
                     ForEach(["TOP STORIES", "TECHNOLOGY", "SCIENCE", "NATURE"], id: \.self) { group in
@@ -232,11 +245,11 @@ private struct NewsPaperView: View {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, st in
                             Button { onOpenLink(st.url) } label: {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text(st.section).font(.system(size: 10, weight: .bold, design: .serif)).tracking(2).foregroundColor(downColor)
-                                    Text(st.headline).font(.system(size: (group == "TOP STORIES" && i == 0) ? 24 : 18, weight: .bold, design: .serif)).foregroundColor(ink)
+                                    Text(st.section).font(PaperLook.font(size: 10, weight: .bold)).tracking(2).foregroundColor(downColor)
+                                    Text(st.headline).font(PaperLook.font(size: (group == "TOP STORIES" && i == 0) ? 24 : 18, weight: .bold)).foregroundColor(ink)
                                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                                    Text(st.summary).font(.system(.subheadline, design: .serif)).foregroundColor(ink).multilineTextAlignment(.leading).padding(.top, 3)
-                                    Text("Read at \(st.source) ›").font(.system(size: 12, weight: .bold, design: .serif).italic()).foregroundColor(downColor).padding(.top, 2)
+                                    Text(st.summary).font(PaperLook.font(.subheadline)).foregroundColor(ink).multilineTextAlignment(.leading).padding(.top, 3)
+                                    Text("Read at \(st.source) ›").font(PaperLook.font(size: 12, weight: .bold).italic()).foregroundColor(downColor).padding(.top, 2)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain)
                             .contextMenu { Button("Translate", systemImage: "translate") { translateText = st.headline + ". " + st.summary; showTranslation = true } }
@@ -245,13 +258,13 @@ private struct NewsPaperView: View {
                     }
 
                     SectionBar(title: "US STOCK EXCHANGE")
-                    Text("FAANG & OTHERS").font(.system(size: 11, weight: .bold, design: .serif)).tracking(2).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
+                    Text("FAANG & OTHERS").font(PaperLook.font(size: 11, weight: .bold)).tracking(2).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
                     if let m = markets {
                         if m.quotes.isEmpty { note(m.quoteError ?? "Market data unavailable.") }
                         else {
                             ForEach(m.quotes) { q in
                                 HStack {
-                                    VStack(alignment: .leading) { Text(q.symbol).font(.system(.callout, design: .serif).bold()); Text(q.name).font(.system(size: 11, design: .serif)).opacity(0.7) }
+                                    VStack(alignment: .leading) { Text(q.symbol).font(PaperLook.font(.callout).bold()); Text(q.name).font(PaperLook.font(size: 11)).opacity(0.7) }
                                     Spacer()
                                     Text(String(format: "$%.2f", q.price)).font(.system(.callout, design: .monospaced)).padding(.trailing, 12)
                                     Text((q.change >= 0 ? "▲ " : "▼ ") + String(format: "%+.2f%%", q.pct)).font(.system(.footnote, design: .monospaced).bold())
@@ -259,25 +272,25 @@ private struct NewsPaperView: View {
                                 }.foregroundColor(ink).padding(.vertical, 3)
                                 Rectangle().fill(ink.opacity(0.25)).frame(height: 1)
                             }
-                            Text("Latest quotes from Twelve Data; may be delayed.").font(.system(size: 10, design: .serif).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
+                            Text("Latest quotes from Twelve Data; may be delayed.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
                         }
                     } else { note("Setting the type…") }
 
                     SectionBar(title: "EXCHANGE RATE")
-                    Text("1 USD buys you…").font(.system(size: 13, weight: .bold, design: .serif).italic()).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .center).padding(.bottom, 6)
+                    Text("1 USD buys you…").font(PaperLook.font(size: 13, weight: .bold).italic()).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .center).padding(.bottom, 6)
                     if let m = markets {
                         if m.rates.isEmpty { note(m.rateError ?? "Exchange rates unavailable.") }
                         else {
                             ForEach(rateRows + custom.filter { c in !rateRows.contains { $0.0 == c } }.map { ($0, currencyLabel($0)) }, id: \.0) { code, label in
                                 if let r = m.rates[code] {
                                     VStack(spacing: 0) {
-                                        HStack { Text(label).font(.system(.footnote, design: .serif).bold()); Spacer()
+                                        HStack { Text(label).font(PaperLook.font(.footnote).bold()); Spacer()
                                             Text(String(format: r >= 1000 ? "%.0f" : (r >= 100 ? "%.2f" : "%.4f"), r)).font(.system(.callout, design: .monospaced)) }.padding(.vertical, 3)
                                         Rectangle().fill(ink.opacity(0.25)).frame(height: 1)
                                     }.foregroundColor(ink)
                                 }
                             }
-                            Text("Iranian figures follow the rates provider; the open-market rate in Iran can differ.").font(.system(size: 10, design: .serif).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
+                            Text("Iranian figures follow the rates provider; the open-market rate in Iran can differ.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
                         }
                     } else { note("Setting the type…") }
 
@@ -291,20 +304,20 @@ private struct NewsPaperView: View {
                                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
                                     ForEach(Array(prayerNames.enumerated()), id: \.offset) { i, n in
                                         VStack(spacing: 2) {
-                                            Text(n.uppercased()).font(.system(size: 10, weight: .bold, design: .serif)).tracking(2).foregroundColor(downColor)
-                                            Text(times[i]).font(.system(.callout, design: .serif).bold()).foregroundColor(ink)
+                                            Text(n.uppercased()).font(PaperLook.font(size: 10, weight: .bold)).tracking(2).foregroundColor(downColor)
+                                            Text(times[i]).font(PaperLook.font(.callout).bold()).foregroundColor(ink)
                                         }
                                     }
                                 }.padding(.top, 10)
                             } else { note("No timings for this selection.") }
                             Button { onOpenLink(dawnPrayers) } label: {
-                                Text("Prayer Timings from Dawn Newspaper Pakistan").font(.system(size: 11, weight: .bold, design: .serif).italic()).foregroundColor(downColor).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                                Text("Prayer Timings from Dawn Newspaper Pakistan").font(PaperLook.font(size: 11, weight: .bold).italic()).foregroundColor(downColor).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                             }.buttonStyle(.plain).padding(.top, 8)
                         }
                     } else { note("Setting the type…") }
 
                     rule(true).padding(.top, 14)
-                    Text(editionNote).font(.system(size: 10, design: .serif).italic()).foregroundColor(ink.opacity(0.7)).frame(maxWidth: .infinity)
+                    Text(editionNote).font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).frame(maxWidth: .infinity)
                 }.padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: 720)
             }
         }
@@ -326,6 +339,7 @@ struct DailyHydrogenSettingsView: View {
 
     var body: some View {
         Form {
+            PaperCustomiseSection()
             Section {
                 Toggle("Daily Hydrogen pop-up", isOn: $popupEnabled).disabled(!paperEnabled)
                 Text("Show the “Daily Business News” pop-up the first time you open Home each day.").font(.footnote).foregroundColor(.secondary)
