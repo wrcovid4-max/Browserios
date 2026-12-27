@@ -168,6 +168,7 @@ struct Settings: Codable, Hashable {
     var progressBarColor = "default"   // page-loading bar: default (system accent) | #RRGGBB
     var searchBarPosition = "top"      // top | bottom
     var progressStyle = "bar"          // bar | circle (wavy circle around the logo on the loading screen)
+    var fillUsesAppIcon = false        // Fill logo style: fill the chosen app icon instead of the Hydrogen mark
     var defaultZoom = 100              // percent text size on every website
     var compactBarButtons: [String] = ["back", "forward"]   // buttons kept in the toolbar when the search bar is compact: home, back, forward, tabs, bookmark
     var features = FeatureSettings()   // tabs, privacy, search shortcuts, site appearance, reader, recaps, home menu, icons
@@ -208,6 +209,7 @@ struct Settings: Codable, Hashable {
         searchBarStyle = try c.decodeIfPresent(String.self, forKey: .searchBarStyle) ?? "standard"
         progressStyle = try c.decodeIfPresent(String.self, forKey: .progressStyle) ?? "bar"
         defaultZoom = try c.decodeIfPresent(Int.self, forKey: .defaultZoom) ?? 100
+        fillUsesAppIcon = try c.decodeIfPresent(Bool.self, forKey: .fillUsesAppIcon) ?? false
         features = (try? c.decodeIfPresent(FeatureSettings.self, forKey: .features)) ?? FeatureSettings()
         compactBarButtons = try c.decodeIfPresent([String].self, forKey: .compactBarButtons) ?? ["back", "forward"]
     }
@@ -215,7 +217,7 @@ struct Settings: Codable, Hashable {
         case searchEngine, googleDefaultApplied, blockAiOverviews, geminiModel, translateTarget, sidebarCompact, trackingProtection, searchSuggestions
         case littleWindowForExternal, preferOnDeviceAI, readerFontPx, readerTheme, readerLineHeight, readerMarginPx
         case shield, netSpeed, theme, openPdfInViewer, privateAutoLock, passwordManager, neverSavePasswords, permissionDefaults, permissionExpiryHours, inactivityRevokeDays, searchToPage, funFacts
-        case progressBarColor, searchBarPosition, searchBarStyle, compactBarButtons, progressStyle, defaultZoom, features
+        case progressBarColor, searchBarPosition, searchBarStyle, compactBarButtons, progressStyle, fillUsesAppIcon, defaultZoom, features
     }
 }
 

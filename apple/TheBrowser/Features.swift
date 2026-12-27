@@ -57,6 +57,7 @@ struct FeatureSettings: Codable, Hashable {
     var recapNotifyAchievements = false
     var autoExpandAddressBar = true
     var homeMenuIncluded: [String]? = nil
+    var menuSettingsPage = ""             // the page the Home menu's Settings entry opens ("" = Settings)
     var iconNames: [String: String] = [:]
     var iconColours: [String: String] = [:]
 
@@ -65,7 +66,7 @@ struct FeatureSettings: Codable, Hashable {
         case tabSwitcherView, tabSwitcherSort, alwaysPrivate, disableHistory, disableBookmarks, excludeAdultFromHistory, privateSpaceIds
         case siteSearchShortcuts, doubleTapSpaceSiteSearch, globalAppearance, siteAppearance, blockCookieBanners, readerFont, readerJustify
         case playbackSpeed, miniPlayer, appLinks, syncBookmarks, syncSpaces, syncSettings, recapNotifyWeekly, recapNotifyAnnual
-        case recapNotifyAchievements, autoExpandAddressBar, homeMenuIncluded, iconNames, iconColours
+        case recapNotifyAchievements, autoExpandAddressBar, homeMenuIncluded, menuSettingsPage, iconNames, iconColours
     }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: Keys.self)
@@ -80,6 +81,7 @@ struct FeatureSettings: Codable, Hashable {
         recapNotifyWeekly = c.value(.recapNotifyWeekly, false); recapNotifyAnnual = c.value(.recapNotifyAnnual, false)
         recapNotifyAchievements = c.value(.recapNotifyAchievements, false); autoExpandAddressBar = c.value(.autoExpandAddressBar, true)
         homeMenuIncluded = (try? c.decodeIfPresent([String].self, forKey: .homeMenuIncluded)) ?? nil
+        menuSettingsPage = c.value(.menuSettingsPage, "")
         iconNames = c.value(.iconNames, [:]); iconColours = c.value(.iconColours, [:])
     }
 }
@@ -238,7 +240,15 @@ enum MiniPlayer {
 enum HomeMenu {
     static let existing = ["reader_view", "save_for_offline_reading", "clip_to_research_note", "print_page", "open_in_little_window", "open_in_split_view",
                            "view_archived_copy", "organize_tabs_by_topic", "lock_private_tabs", "open_pdf", "security_privacy_centre"]
-    static let added = ["notes", "appearance_settings", "ask_hydrogen", "archives", "privacy_settings", "reload_without_blocking", "downloads", "settings"]
+    static let added = ["notes", "appearance_settings", "ask_hydrogen", "archives", "privacy_settings", "reload_without_blocking", "downloads", "settings",
+                        "new_tab", "show_all_tabs", "reopen_closed_tab", "bookmarks", "history", "reading_list", "passwords", "dark_websites", "daily_hydrogen"]
+    /// What the editor offers to add, by heading. The two "… Settings" shortcuts are left out: "Settings" can open any page.
+    static let groups: [(title: String, ids: [String])] = [
+        ("Tabs", ["new_tab", "show_all_tabs", "reopen_closed_tab", "organize_tabs_by_topic", "lock_private_tabs", "open_in_split_view", "open_in_little_window"]),
+        ("This page", ["reader_view", "save_for_offline_reading", "clip_to_research_note", "print_page", "view_archived_copy", "reload_without_blocking", "open_pdf"]),
+        ("Your library", ["bookmarks", "history", "downloads", "reading_list", "notes", "passwords", "daily_hydrogen"]),
+        ("Tools", ["ask_hydrogen", "dark_websites", "security_privacy_centre", "settings"]),
+    ]
     static var catalogue: [String] { existing + added }
     static func included(_ saved: [String]?) -> [String] {
         guard let saved else { return existing }
@@ -253,6 +263,9 @@ enum HomeMenu {
         "security_privacy_centre": ("Security & Privacy Centre", "shield.lefthalf.filled"), "notes": ("Notes", "note.text"), "appearance_settings": ("Appearance Settings", "paintpalette"),
         "ask_hydrogen": ("Ask Hydrogen", "sparkles"), "archives": ("Archives", "archivebox"), "privacy_settings": ("Privacy Settings", "eyeglasses"),
         "reload_without_blocking": ("Reload without blocking", "arrow.clockwise.circle"), "downloads": ("Downloads", "arrow.down.to.line"), "settings": ("Settings", "gearshape"),
+        "new_tab": ("New tab", "plus.square"), "show_all_tabs": ("Show all tabs", "square.on.square"), "reopen_closed_tab": ("Reopen closed tab", "arrow.uturn.backward"),
+        "bookmarks": ("Bookmarks", "bookmark"), "history": ("History", "clock"), "reading_list": ("Reading list", "books.vertical"), "passwords": ("Passwords", "key"),
+        "dark_websites": ("Dark websites", "moon"), "daily_hydrogen": ("Daily Hydrogen", "newspaper"),
     ]
 }
 

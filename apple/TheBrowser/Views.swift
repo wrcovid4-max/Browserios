@@ -360,7 +360,7 @@ struct WebDetail: View {
     let tab: BrowserTab
     var body: some View {
         let session = store.session(for: tab)
-        ProgressWrapper(session: session, hideBar: store.state.settings.progressStyle == "circle" && store.coverTabId == tab.id, tint: Color.fromSetting(store.state.settings.progressBarColor)) { WebViewHost(session: session) }.id(tab.id + tab.spaceId)
+        ProgressWrapper(session: session, hideBar: store.state.settings.progressStyle != "bar" && store.coverTabId == tab.id, tint: Color.fromSetting(store.state.settings.progressBarColor)) { WebViewHost(session: session) }.id(tab.id + tab.spaceId)
             .overlay { if store.coverTabId == tab.id { LoadingCoverView(session: session, tabId: tab.id) } }
     }
 }

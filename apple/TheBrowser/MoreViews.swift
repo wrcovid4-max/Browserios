@@ -95,19 +95,30 @@ struct TabSwitcherView: View {
 
 struct MiniPlayerBar: View {
     @EnvironmentObject var store: BrowserStore
+    @State private var drag = CGSize.zero
     var body: some View {
         if let m = store.media, store.state.settings.features.miniPlayer, !store.tabSwitcherOpen {
             VStack(spacing: 4) {
                 HStack { Text(m.title.isEmpty ? "Playing on this page" : m.title).font(.footnote).lineLimit(1); Spacer()
-                    Button(PlaybackSpeed.label(PlaybackSpeed.clamp(m.speed))) { store.cyclePlaybackSpeed() }.font(.footnote.bold()) }
+                    Button(PlaybackSpeed.label(PlaybackSpeed.clamp(m.speed))) { store.cyclePlaybackSpeed() }.font(.footnote.bold())
+                    Button { store.dismissMedia() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close player") }
                 ProgressView(value: m.fraction)
                 HStack(spacing: 28) {
                     Button { store.mediaSeek(-10) } label: { Image(systemName: "gobackward.10") }.accessibilityLabel("Back 10 seconds")
                     Button { store.mediaToggle() } label: { Image(systemName: m.playing ? "pause.fill" : "play.fill").font(.title3) }.accessibilityLabel(m.playing ? "Pause" : "Play")
                     Button { store.mediaSeek(10) } label: { Image(systemName: "goforward.10") }.accessibilityLabel("Forward 10 seconds")
                 }
+                Button("Turn off player on all sites") { store.turnOffMiniPlayer() }.font(.footnote)
             }
             .padding(10).appPanel(in: RoundedRectangle(cornerRadius: 16)).shadow(radius: 4).frame(maxWidth: 480).padding(.horizontal, 12).padding(.bottom, 64)
+            // Swipe it sideways or downwards to put it away.
+            .offset(x: drag.width, y: max(drag.height, 0))
+            .gesture(DragGesture()
+                .onChanged { drag = $0.translation }
+                .onEnded { g in
+                    if abs(g.translation.width) > 96 || g.translation.height > 48 { store.dismissMedia() }
+                    drag = .zero
+                })
         }
     }
 }

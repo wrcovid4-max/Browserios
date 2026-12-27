@@ -79,6 +79,7 @@ struct LoadingCoverView: View {
     @State private var fact = FunFacts.random()
     @State private var pulse = false
     @State private var wave = 0.0
+    @State private var level = 0.0
 
     var body: some View {
         ZStack {
@@ -93,7 +94,11 @@ struct LoadingCoverView: View {
                         .animation(.spring(response: 0.5, dampingFraction: 0.8), value: session.progress)
                 }
                 VStack(spacing: circle ? 12 : 18) {
-                    Image("HydrogenMark").resizable().scaledToFit().frame(width: 56, height: 56).opacity(pulse ? 1 : 0.45)
+                    if store.state.settings.progressStyle == "fill" {
+                        LogoFill(level: level, size: 160, useAppIcon: store.state.settings.fillUsesAppIcon)
+                    } else {
+                        Image("HydrogenMark").resizable().scaledToFit().frame(width: 56, height: 56).opacity(pulse ? 1 : 0.45)
+                    }
                     if store.state.settings.funFacts {
                         VStack(spacing: 4) {
                             Text("Did you know?").font(.subheadline.bold()).foregroundColor(.accentColor)
@@ -107,14 +112,24 @@ struct LoadingCoverView: View {
         .onAppear {
             withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { pulse = true }
             withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) { wave = 2 * Double.pi }
+            level = ConnectionGuess.fillStart
+            fill(to: session.progress)
         }
-        .onChange(of: session.progress) { p in if p >= 0.45 { lift() } }
+        .onChange(of: session.progress) { p in fill(to: p); if p >= 0.45 { lift() } }
         .task { try? await Task.sleep(nanoseconds: 6_000_000_000); lift() } // safety net
+    }
+
+    /// The cover lifts once the page is 45% loaded, so the logo is full by then.
+    private func fill(to progress: Double) {
+        let start = ConnectionGuess.fillStart
+        let target = progress >= 0.45 ? 1 : start + (1 - start) * (progress / 0.45) * 0.85
+        if target > level { withAnimation(.easeInOut(duration: 0.7)) { level = target } }
     }
 
     private func lift() {
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 350_000_000)
+            // Fill logo stays a little longer so it can be seen reaching the top.
+            try? await Task.sleep(nanoseconds: store.state.settings.progressStyle == "fill" ? 900_000_000 : 350_000_000)
             withAnimation(.easeOut(duration: 0.3)) { if store.coverTabId == tabId { store.coverTabId = nil } }
         }
     }

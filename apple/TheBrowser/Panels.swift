@@ -56,7 +56,7 @@ struct SettingsView: View {
     @EnvironmentObject var store: BrowserStore
     @Environment(\.dismiss) private var dismiss
     @State private var infoSection: String?
-    private let sections: [(id: String, title: String, icon: String)] = [
+    static let sections: [(id: String, title: String, icon: String)] = [
         ("appearance", "Appearance", "paintpalette"), ("security", "Security & Privacy", "shield.lefthalf.filled"), ("spaces", "Spaces", "square.grid.2x2"), ("profiles", "Profiles", "person.2"),
         ("routing", "Air Traffic Control", "arrow.triangle.branch"), ("permissions", "Permissions", "hand.raised"), ("passwords", "Passwords", "key"),
         ("bookmarks", "Bookmarks", "star"), ("history", "History", "clock"), ("import", "Import from another browser", "square.and.arrow.down"), ("downloads", "Downloads", "arrow.down.circle"), ("notes", "Notes", "note.text"),
@@ -65,7 +65,7 @@ struct SettingsView: View {
     ]
     var body: some View {
         NavigationSplitView {
-            List(sections, id: \.id, selection: Binding(get: { store.settingsSection }, set: { store.settingsSection = $0 })) { s in
+            List(Self.sections, id: \.id, selection: Binding(get: { store.settingsSection }, set: { store.settingsSection = $0 })) { s in
                     HStack(spacing: 8) {
                         Label(s.title, systemImage: s.icon)
                         Spacer(minLength: 4)
@@ -107,7 +107,7 @@ struct SettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .frame(minWidth: 640, minHeight: 560)
-        .alert("About " + (sections.first(where: { $0.id == infoSection })?.title ?? "Settings"),
+        .alert("About " + (Self.sections.first(where: { $0.id == infoSection })?.title ?? "Settings"),
                isPresented: Binding(get: { infoSection != nil }, set: { if !$0 { infoSection = nil } }),
                presenting: infoSection) { _ in
             Button("Got it", role: .cancel) {}

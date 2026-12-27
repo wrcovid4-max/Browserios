@@ -8,9 +8,13 @@ struct HomeMenuContent: View {
     var body: some View {
         ForEach(HomeMenu.included(store.state.settings.features.homeMenuIncluded), id: \.self) { id in
             if id != "lock_private_tabs" || store.state.tabs.contains(where: { $0.isPrivate }) {
-                Button { run(id) } label: { Label(HomeMenu.info[id]?.label ?? id, systemImage: HomeMenu.info[id]?.symbol ?? "circle") }
+                Button { run(id) } label: { Label(title(id), systemImage: HomeMenu.info[id]?.symbol ?? "circle") }
             }
         }
+    }
+    private func title(_ id: String) -> String {
+        if id == "settings", let page = SettingsView.sections.first(where: { $0.id == store.state.settings.features.menuSettingsPage }) { return page.title }
+        return HomeMenu.info[id]?.label ?? id
     }
     private func run(_ id: String) {
         switch id {
@@ -32,7 +36,20 @@ struct HomeMenuContent: View {
         case "privacy_settings": store.settingsSection = "privacy"
         case "reload_without_blocking": store.reloadWithoutBlocking()
         case "downloads": store.settingsSection = "downloads"
-        case "settings": store.settingsSection = "appearance"
+        case "settings":
+            let page = store.state.settings.features.menuSettingsPage
+            store.settingsSection = page.isEmpty ? "appearance" : page
+        case "new_tab": _ = store.newTab()
+        case "show_all_tabs": store.tabSwitcherOpen = true
+        case "reopen_closed_tab": store.reopenClosedTab()
+        case "bookmarks": store.settingsSection = "bookmarks"
+        case "history": store.settingsSection = "history"
+        case "reading_list": store.settingsSection = "reading"
+        case "passwords": store.settingsSection = "passwords"
+        case "daily_hydrogen": store.settingsSection = "dailynews"
+        case "dark_websites":
+            store.state.settings.features.globalAppearance.darkPage.toggle()
+            store.reapplySiteAppearance()
         default: break
         }
     }
@@ -65,13 +82,25 @@ struct HomeMenuEditor: View {
                     .onDelete { offsets in var l = inc; l.remove(atOffsets: offsets); save(l) }
                     .onMove { from, to in var l = inc; l.move(fromOffsets: from, toOffset: to); save(l) }
             }
-            Section("Available options") {
-                let avail = HomeMenu.available(inc)
-                if avail.isEmpty { Text("Everything is already in the menu.").foregroundColor(.secondary) }
-                ForEach(avail, id: \.self) { id in
-                    Button { save(inc + [id]) } label: {
-                        HStack(spacing: 12) { Image(systemName: "plus.circle.fill").font(.title3).foregroundColor(.green); Label(HomeMenu.info[id]?.label ?? id, systemImage: HomeMenu.info[id]?.symbol ?? "circle").foregroundColor(.primary) }
-                    }.accessibilityLabel("Add \(HomeMenu.info[id]?.label ?? id) to the menu")
+            if inc.contains("settings") {
+                Section("Settings entry") {
+                    Picker("Specific page", selection: $store.state.settings.features.menuSettingsPage) {
+                        Text("Settings").tag("")
+                        Divider()
+                        ForEach(SettingsView.sections, id: \.id) { Text($0.title).tag($0.id) }
+                    }
+                }
+            }
+            ForEach(HomeMenu.groups, id: \.title) { group in
+                let avail = group.ids.filter { !inc.contains($0) }
+                if !avail.isEmpty {
+                    Section("Add: \(group.title)") {
+                        ForEach(avail, id: \.self) { id in
+                            Button { save(inc + [id]) } label: {
+                                HStack(spacing: 12) { Image(systemName: "plus.circle.fill").font(.title3).foregroundColor(.green); Label(HomeMenu.info[id]?.label ?? id, systemImage: HomeMenu.info[id]?.symbol ?? "circle").foregroundColor(.primary) }
+                            }.accessibilityLabel("Add \(HomeMenu.info[id]?.label ?? id) to the menu")
+                        }
+                    }
                 }
             }
             Section { Text("This menu shows on the Home page. On a website, the full menu is shown.").font(.footnote).foregroundColor(.secondary) }

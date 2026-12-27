@@ -72,8 +72,16 @@ struct AppearanceSettingsView: View {
                 Text("Compact shows just the site name in a slim pill. With page colour, the pill takes the colour of the website you are on; that colour is read from the page on this device only.").font(.caption2)
             }
             Section("Loading indicator") {
-                Picker("Style", selection: $store.state.settings.progressStyle) { Text("Wavy bar").tag("bar"); Text("Circle on loading screen").tag("circle") }
+                Picker("Style", selection: $store.state.settings.progressStyle) { Text("Wavy bar").tag("bar"); Text("Circle on loading screen").tag("circle"); Text("Fill logo").tag("fill") }
                 Text("Circle draws a wavy circle around the logo and the fun fact on the loading screen. The bar still shows for loads that have no loading screen.").font(.caption2)
+                if store.state.settings.progressStyle == "fill" {
+                    Picker("Logo to fill", selection: $store.state.settings.fillUsesAppIcon) { Text("Hydrogen logo").tag(false); Text("My app icon").tag(true) }
+                    Text("Fill logo starts 75% full on Wi-Fi, 50% on mobile data, 25% in Low Data Mode and empty when offline.").font(.caption2)
+                    TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
+                        LogoFill(level: timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3) / 3, size: 96,
+                                 useAppIcon: store.state.settings.fillUsesAppIcon)
+                    }.frame(maxWidth: .infinity)
+                }
             }
             Section("Default page zoom") {
                 HStack {
@@ -98,6 +106,10 @@ struct AppearanceSettingsView: View {
                 TextField("Custom colour (#RRGGBB)", text: Binding(get: { cur.hasPrefix("#") ? cur : "" }, set: { v in let t = v.trimmingCharacters(in: .whitespaces); if Color.fromSetting(t) != nil { store.state.settings.progressBarColor = t.uppercased() } }))
                 ProgressView(value: 0.6).progressViewStyle(.linear).tint(Color.fromSetting(cur))
             }
+            // The liquid uses the logo's own colours, so there is nothing to pick.
+            .disabled(store.state.settings.progressStyle == "fill")
+            .grayscale(store.state.settings.progressStyle == "fill" ? 1 : 0)
+            .opacity(store.state.settings.progressStyle == "fill" ? 0.4 : 1)
             Section("Background") {
                 Picker("Style", selection: $store.state.settings.theme.mode) { Text("Default").tag("default"); Text("Colour").tag("color"); Text("Gradient").tag("gradient"); Text("Picture").tag("image") }.pickerStyle(.segmented)
                 if t.mode == "color" { swatches(ThemePresets.colours, selected: t.colorArgb) { store.state.settings.theme.colorArgb = $0 } }

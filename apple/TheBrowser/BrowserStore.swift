@@ -163,6 +163,20 @@ final class BrowserStore: ObservableObject {
 
     // MARK: Mini Player (controls for the media on the current page; polls only while the page has media and the setting is on)
     private var mediaTask: Task<Void, Never>?
+    private var mediaDismissed: String?          // tab + address whose player the person closed
+    private var mediaDismissedPlaying = false
+    private var mediaKey: String { "\(state.activeTabId ?? "") \(activeTab?.url ?? "")" }
+    /// Closes the player without touching the sound. It returns on another page, or when paused media starts again.
+    func dismissMedia() {
+        mediaDismissed = mediaKey
+        mediaDismissedPlaying = media?.playing == true
+        media = nil
+    }
+    func turnOffMiniPlayer() {
+        state.settings.features.miniPlayer = false
+        media = nil
+        banner = "Player off. Turn it back on in Settings, Tabs, privacy & more."
+    }
     func startMediaWatch() {
         if mediaTask != nil { return }
         mediaTask = Task { [weak self] in
@@ -170,7 +184,12 @@ final class BrowserStore: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 guard let self else { return }
                 guard self.state.settings.features.miniPlayer, let s = self.activeSession, self.activeTab?.url.isEmpty == false, self.settingsSection == nil, !self.tabSwitcherOpen else { self.media = nil; continue }
-                self.media = MiniPlayer.parse(await s.evaluateString(MiniPlayer.pollJs))
+                let found = MiniPlayer.parse(await s.evaluateString(MiniPlayer.pollJs))
+                if self.mediaDismissed == self.mediaKey {
+                    if found?.playing != true { self.mediaDismissedPlaying = false }
+                    else if !self.mediaDismissedPlaying { self.mediaDismissed = nil }   // started again
+                }
+                self.media = self.mediaDismissed == self.mediaKey ? nil : found
             }
         }
     }
