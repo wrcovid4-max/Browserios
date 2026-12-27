@@ -37,7 +37,10 @@ struct BrowsingSettingsView: View {
                     else { store.banner = "Needs a keyword, a name and an https address containing %s." }
                 }
             } header: { Text("Site search shortcuts") } footer: { Text("Type a keyword, a space, then your search: \"yt cats\" searches YouTube.") }
-            Section("Links") { Toggle("Open links from other apps in a Little window", isOn: $store.state.settings.littleWindowForExternal) }
+            Section("Links") {
+                Toggle("Preview links in a small window", isOn: $store.state.settings.linkPreviews)
+                Toggle("Open links from other apps in a Little window", isOn: $store.state.settings.littleWindowForExternal)
+            }
             Section {
                 Toggle("Open articles in Reader view", isOn: $store.state.settings.features.autoReader)
                 Picker("Reader font", selection: $store.state.settings.features.readerFont) { Text("Default").tag("default"); Text("Serif").tag("serif"); Text("Monospace").tag("mono") }

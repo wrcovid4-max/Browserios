@@ -95,7 +95,15 @@ struct LayoutSettingsView: View {
     @EnvironmentObject var store: BrowserStore
     var body: some View {
         Form {
-            Section("Home") { NavigationLink("Customise Home menu") { HomeMenuEditor() } }
+            Section("Home") {
+                NavigationLink("Customise Home menu") { HomeMenuEditor() }
+                Toggle("Show recent pages on Home", isOn: $store.state.settings.showRecents)
+                if store.state.settings.showRecents { Stepper("Recent pages: \(store.state.settings.recentPagesCount)", value: $store.state.settings.recentPagesCount, in: 1...10) }
+            }
+            Section {
+                NavigationLink("Toolbar buttons") { ToolbarEditor() }
+                Toggle("Hide bars while scrolling", isOn: $store.state.settings.immersiveScroll)
+            } header: { Text("Toolbar") } footer: { Text("Hidden bars come back when you scroll up.") }
             Section("Search bar") {
                 Picker("Position", selection: $store.state.settings.searchBarPosition) { Text("Top").tag("top"); Text("Bottom").tag("bottom") }.pickerStyle(.segmented)
                 Picker("Style", selection: $store.state.settings.searchBarStyle) { Text("Standard").tag("standard"); Text("Compact").tag("compact"); Text("Compact + page colour").tag("compact_color") }

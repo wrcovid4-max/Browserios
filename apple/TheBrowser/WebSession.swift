@@ -64,6 +64,12 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     var onCredential: ((String, String, String) -> Void)?
     var onPageCommitted: ((String) -> Void)?
     var onPDF: ((URL) -> Void)?
+    var onScrollBars: ((Bool) -> Void)?
+    var onPreviewLink: ((String) -> Void)?
+    var onCopyLink: ((String) -> Void)?
+    var canPreviewLinks: () -> Bool = { false }
+    private var lastScrollY: CGFloat = 0
+    private var scrollTravel: CGFloat = 0
     var interceptPDF: () -> Bool = { false }
     private var observers: [NSKeyValueObservation] = []
 
@@ -109,7 +115,42 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             webView.observe(\.canGoBack, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.canGoBack = w.canGoBack } },
             webView.observe(\.canGoForward, options: [.new]) { [weak self] w, _ in DispatchQueue.main.async { self?.canGoForward = w.canGoForward } },
         ]
+        #if canImport(UIKit)
+        observers.append(webView.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] view, _ in DispatchQueue.main.async { self?.scrolled(view) } })
+        #endif
     }
+
+    #if canImport(UIKit)
+    /// Says when a finger scroll has gone far enough down (hide the bars) or back up (show them).
+    private func scrolled(_ view: UIScrollView) {
+        let y = view.contentOffset.y + view.adjustedContentInset.top
+        let dy = y - lastScrollY
+        lastScrollY = y
+        guard view.isDragging || view.isDecelerating else { return }
+        if y <= 8 { scrollTravel = 0; onScrollBars?(false); return }
+        let room = view.contentSize.height - view.bounds.height
+        guard room > 200, y < room else { return } // short pages and the bounce at the bottom
+        if (dy > 0) != (scrollTravel > 0) { scrollTravel = 0 }
+        scrollTravel += dy
+        if scrollTravel > 24 { onScrollBars?(true) } else if scrollTravel < -24 { onScrollBars?(false) }
+    }
+    #endif
+
+    #if os(iOS)
+    /// Press and hold a link: preview it here, open it in a new tab, or copy it.
+    @objc(webView:contextMenuConfigurationForElement:completionHandler:)
+    func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+        guard canPreviewLinks(), let link = elementInfo.linkURL, ["http", "https"].contains(link.scheme?.lowercased() ?? "") else { completionHandler(nil); return }
+        let url = link.absoluteString
+        completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            UIMenu(title: url, children: [
+                UIAction(title: "Preview here", image: UIImage(systemName: "eye")) { _ in self?.onPreviewLink?(url) },
+                UIAction(title: "Open in new tab", image: UIImage(systemName: "plus.square.on.square")) { _ in self?.onOpenInNewTab?(url) },
+                UIAction(title: "Copy link", image: UIImage(systemName: "doc.on.doc")) { _ in self?.onCopyLink?(url) },
+            ])
+        })
+    }
+    #endif
 
     func load(_ s: String) { loadChecked(s) }
     func goHome() {

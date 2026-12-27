@@ -36,6 +36,9 @@ final class BrowserStore: ObservableObject {
     @Published var siteInfoOpen = false
     @Published var tabSwitcherOpen = false
     @Published var reader: ReaderArticle?
+    @Published var linkPreview: LinkPreviewItem?
+    @Published var chromeHiddenTab: String?     // the tab whose bars are tucked away while scrolling
+    private var chromeToggledAt = Date.distantPast
     @Published var routePrompt: RoutePromptInfo?
     @Published var pendingSend: PendingSend?
     @Published var permissionPrompt: PermissionPrompt?
@@ -312,6 +315,29 @@ final class BrowserStore: ObservableObject {
                               captureCredentials: state.settings.passwordManager && !t.isPrivate, jsBlockedHosts: jsBlocked, blockAiOverviews: state.settings.blockAiOverviews, textZoom: state.settings.defaultZoom)
     }
 
+    /// The same protections and Profile as the page on screen, without password capture.
+    func previewContext() -> SessionContext {
+        var c = context(for: activeTab ?? BrowserTab(id: "preview", spaceId: state.activeSpaceId, url: "", isPrivate: false))
+        c.captureCredentials = false
+        return c
+    }
+
+    func copyLink(_ url: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = url
+        #else
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(url, forType: .string)
+        #endif
+        banner = "Link copied."
+    }
+
+    private func setBarsHidden(_ tabId: String, _ hidden: Bool) {
+        guard state.settings.immersiveScroll, tabId == state.activeTabId, (chromeHiddenTab == tabId) != hidden,
+              Date().timeIntervalSince(chromeToggledAt) > 0.45 else { return } // ignore the shift caused by the bars moving
+        chromeToggledAt = Date()
+        chromeHiddenTab = hidden ? tabId : nil
+    }
+
     func refreshShield() {
         for (id, s) in sessions { if let t = tab(id) { s.updateContext(context(for: t)) } }
     }
@@ -338,7 +364,11 @@ final class BrowserStore: ObservableObject {
             self.pageShield[id] = ps
         } }
         s.onSecurityBlock = { [weak self] b in Task { @MainActor in self?.securityBlocks[id] = b } }
-        s.onPageCommitted = { [weak self] _ in Task { @MainActor in self?.pageShield[id] = PageShield(); self?.securityBlocks[id] = nil } }
+        s.onPageCommitted = { [weak self] _ in Task { @MainActor in self?.pageShield[id] = PageShield(); self?.securityBlocks[id] = nil; if self?.chromeHiddenTab == id { self?.chromeHiddenTab = nil } } }
+        s.onScrollBars = { [weak self] hidden in Task { @MainActor in self?.setBarsHidden(id, hidden) } }
+        s.canPreviewLinks = { [weak self] in self?.state.settings.linkPreviews == true && !t.isPrivate }
+        s.onPreviewLink = { [weak self] url in Task { @MainActor in self?.linkPreview = LinkPreviewItem(url: url) } }
+        s.onCopyLink = { [weak self] url in Task { @MainActor in self?.copyLink(url) } }
         s.onCredential = { [weak self] origin, user, pass in Task { @MainActor in self?.offerSave(origin, user, pass) } }
         s.interceptPDF = { [weak self] in self?.state.settings.openPdfInViewer ?? false }
         s.onPDF = { [weak self, weak s] url in Task { @MainActor in if let s { await self?.openPDF(url, session: s, isPrivate: t.isPrivate) } } }

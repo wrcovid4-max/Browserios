@@ -23,6 +23,10 @@ struct HydrogenApp: App {
                 Button("Tab Overview") { store.captureThumbs(); store.tabSwitcherOpen = true }.keyboardShortcut("\\", modifiers: [.command, .shift])
             }
             CommandGroup(after: .toolbar) {
+                Button("Back") { store.activeSession?.goBack() }.keyboardShortcut("[", modifiers: .command)
+                Button("Forward") { store.activeSession?.goForward() }.keyboardShortcut("]", modifiers: .command)
+                Button("Reload Page") { store.activeSession?.reload() }.keyboardShortcut("r", modifiers: .command)
+                Button("Bookmark Page") { store.toggleBookmark() }.keyboardShortcut("d", modifiers: .command)
                 Button("Reader View") { store.openReader() }.keyboardShortcut("r", modifiers: [.command, .shift])
                 Button("Security & Privacy Centre") { store.settingsSection = "security" }.keyboardShortcut("s", modifiers: [.command, .shift])
                 Button("Keyboard Shortcuts") { store.shortcutsOpen = true }.keyboardShortcut("/", modifiers: .command)

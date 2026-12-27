@@ -51,6 +51,7 @@ struct ContentView: View {
         .sheet(isPresented: $store.tabSwitcherOpen) { TabSwitcherView() }
         .sheet(isPresented: $store.siteInfoOpen) { SiteInfoView() }
         .sheet(item: $store.reader) { ReaderView(article: $0) }
+        .sheet(item: $store.linkPreview) { item in LinkPreviewView(item: item, context: store.previewContext()) }
         .sheet(item: $store.pdf) { PDFEditorView(payload: $0) }
         .sheet(item: $store.permissionPrompt) { PermissionSheet(prompt: $0) }
         .alert("Air Traffic Control", isPresented: Binding(get: { store.routePrompt != nil }, set: { if !$0 { store.routePrompt = nil } }), presenting: store.routePrompt) { p in
@@ -291,10 +292,21 @@ struct DetailView: View {
     @EnvironmentObject var store: BrowserStore
     @Environment(\.openWindow) private var openWindow
     @State private var pdfPicking = false
-    /// Compact search bar: the toolbar keeps only the buttons chosen in Settings → Appearance (the menu always stays).
+    /// Compact search bar: the toolbar keeps only the buttons ticked for it. Standard: the buttons and order chosen in Toolbar buttons.
     private var compact: Bool { store.state.settings.searchBarStyle != "standard" }
-    private func shows(_ id: String) -> Bool { !compact || store.state.settings.compactBarButtons.contains(id) }
-
+    private var leftButtons: [String] {
+        guard compact else { return store.state.settings.toolbarLeft }
+        let kept = store.state.settings.compactBarButtons
+        return ToolbarButtons.defaultLeft.filter { $0 == "reload" ? kept.contains("back") || kept.contains("forward") : $0 == "forward" ? kept.contains("back") || kept.contains("forward") : kept.contains($0) }
+    }
+    private var rightButtons: [String] {
+        guard compact else { return store.state.settings.toolbarRight }
+        return ["tabs", "bookmark"].filter { store.state.settings.compactBarButtons.contains($0) }
+    }
+    private var barsHidden: Bool {
+        guard store.state.settings.immersiveScroll, let t = store.activeTab, !t.url.isEmpty else { return false }
+        return store.chromeHiddenTab == t.id
+    }
     var body: some View {
         ZStack {
             if let tab = store.activeTab, !tab.url.isEmpty {
@@ -313,19 +325,14 @@ struct DetailView: View {
         .fileImporter(isPresented: $pdfPicking, allowedContentTypes: [.pdf]) { r in if case .success(let u) = r { store.openPDFFile(u) } }
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
-                Group {
-                    if shows("home") { Button { store.goHome() } label: { Image(systemName: "house") }.accessibilityLabel("Home") }
-                    if shows("back") || shows("forward") { NavButtons() }
-                }.buttonStyle(SpringButtonStyle())
+                Group { ForEach(leftButtons, id: \.self) { ToolbarButton(id: $0) } }.buttonStyle(SpringButtonStyle())
             }
             ToolbarItem(placement: .principal) { if store.state.settings.searchBarPosition != "bottom" { AddressPill() } }
             ToolbarItemGroup(placement: .primaryAction) {
                 Group {
                     if !compact, let l = store.netSpeed.label { Button { store.netSpeed.retest(store.state.settings.netSpeed) } label: { Text(l).font(.caption2) } }
                     if !compact, store.canFill(store.activeTab) { Button { store.fillCurrentPage() } label: { Image(systemName: "key.fill") } }
-                    if shows("tabs") { Button { store.captureThumbs(); store.tabSwitcherOpen = true } label: { Image(systemName: "square.on.square") } }
-                    if shows("bookmark") { Button { store.toggleBookmark() } label: { Image(systemName: "star") }.keyboardShortcut("d", modifiers: .command) }
-                    if !compact { Button { store.geminiOpen.toggle() } label: { Text("✦") } }
+                    ForEach(rightButtons, id: \.self) { ToolbarButton(id: $0) }
                 }.buttonStyle(SpringButtonStyle())
                 Menu {
                   if store.activeTab?.url.isEmpty ?? true { HomeMenuContent(pdfPicking: $pdfPicking) } else {
@@ -343,6 +350,7 @@ struct DetailView: View {
                     Button("Security & Privacy Centre") { store.settingsSection = "security" }
                     Button("Reload without blocking") { store.reloadWithoutBlocking() }
                   }
+                    if !compact { HiddenToolbarMenuItems(ids: ToolbarButtons.hidden(left: leftButtons, right: rightButtons)) }
                 } label: { Image(systemName: "ellipsis.circle") }
             }
         }
@@ -350,8 +358,13 @@ struct DetailView: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Search bar at the bottom (Settings → Appearance → Search bar), within thumb's reach.
-            if store.state.settings.searchBarPosition == "bottom" { AddressPill(atBottom: true).padding(.horizontal, 12).padding(.vertical, 6) }
+            if store.state.settings.searchBarPosition == "bottom" && !barsHidden { AddressPill(atBottom: true).padding(.horizontal, 12).padding(.vertical, 6) }
         }
+        .toolbar(barsHidden ? .hidden : .visible, for: .navigationBar)
+        #if os(iOS)
+        .statusBarHidden(barsHidden)
+        #endif
+        .animation(.easeInOut(duration: 0.2), value: barsHidden)
     }
 }
 
@@ -374,19 +387,6 @@ struct ProgressWrapper<Content: View>: View {
         VStack(spacing: 0) {
             if session.progress < 1 && !hideBar { ProgressView(value: session.progress).progressViewStyle(.linear).tint(tint) }
             content()
-        }
-    }
-}
-
-struct NavButtons: View {
-    @EnvironmentObject var store: BrowserStore
-    var body: some View { if let s = store.activeSession { Inner(session: s) } else { EmptyView() } }
-    struct Inner: View {
-        @ObservedObject var session: WebSession
-        var body: some View {
-            Button { session.goBack() } label: { Image(systemName: "chevron.left") }.disabled(!session.canGoBack).keyboardShortcut("[", modifiers: .command)
-            Button { session.goForward() } label: { Image(systemName: "chevron.right") }.disabled(!session.canGoForward).keyboardShortcut("]", modifiers: .command)
-            Button { session.progress < 1 ? session.stop() : session.reload() } label: { Image(systemName: session.progress < 1 ? "xmark" : "arrow.clockwise") }.keyboardShortcut("r", modifiers: .command)
         }
     }
 }
@@ -459,15 +459,36 @@ struct StartView: View {
     @EnvironmentObject var store: BrowserStore
     @State private var newsOpen = false
     @AppStorage("dailyNewsPaperEnabled") private var newsEnabled = true
+    private var recents: [HistoryEntry] {
+        let s = store.state.settings
+        guard s.showRecents, !s.features.disableHistory, store.activeTab?.isPrivate != true else { return [] }
+        var seen = Set<String>()
+        let pid = store.activeSpace.profileId
+        return Array(store.state.history.lazy.filter { $0.profileId == pid && !$0.url.isEmpty && seen.insert($0.url).inserted }.prefix(min(max(s.recentPagesCount, 1), 10)))
+    }
     var body: some View {
-        VStack(spacing: 14) {
+        GeometryReader { geo in ScrollView { VStack(spacing: 14) {
             Image("HydrogenMark").resizable().scaledToFit().frame(width: 84, height: 84)
             Text("Hydrogen").font(.largeTitle).bold()
             Text("\(store.activeSpace.emoji) \(store.activeSpace.name)").font(.headline).foregroundColor(Color(argb: store.activeSpace.colorArgb))
             Button { store.commandBarOpen = true } label: { Label("Search", systemImage: "magnifyingglass").padding().frame(maxWidth: 420).glassCapsule() }.buttonStyle(.plain)
             RecapHomeCards()
             if newsEnabled { Button { newsOpen = true } label: { Text("📰 Daily Business News") }.buttonStyle(.plain) }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            let recent = recents
+            if !recent.isEmpty {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("Recent").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        // Turn it back on in Settings → Toolbar & Home.
+                        Button { store.state.settings.showRecents = false } label: { Image(systemName: "xmark").font(.caption) }.buttonStyle(.borderless).accessibilityLabel("Hide recent pages")
+                    }
+                    ForEach(recent) { h in
+                        Button { store.navigate(h.url) } label: { Text(h.title.isEmpty ? h.url : h.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    }
+                }.frame(maxWidth: 520).padding(.horizontal, 24)
+            }
+        }.frame(maxWidth: .infinity, minHeight: geo.size.height) } }
         .dailyBusinessNews(paperOpen: $newsOpen) { url in store.navigate(url, inNewTab: true) }
     }
 }
