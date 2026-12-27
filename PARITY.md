@@ -15,9 +15,7 @@ Last compared: 27 December 2026. Found by searching both codebases, so it may no
 - Recent pages on Home
 
 ## Still missing on iOS
-- Find in page highlight colour
 - Google Docs focus mode
-- Summarise with a gesture
 - Tab hover preview
 - Daily Hydrogen: what a company link opens, story order
 - Shared folders
