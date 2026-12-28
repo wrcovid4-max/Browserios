@@ -137,6 +137,8 @@ private struct DailyNewsModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Keep a copy of this release's edition, so it can still be read after the next update replaces it.
+            .onAppear { EditionStore.save() }
             .onAppear { if paperEnabled && popupEnabled && lastShown != Self.today() { lastShown = Self.today(); popup = true } }
             .overlay {
                 if popup && popupEnabled && paperEnabled {
@@ -181,7 +183,7 @@ private struct NewsPaperView: View {
     private var custom: [String] { customCsv.split(separator: ",").map(String.init).filter { $0.count == 3 } }
 
     private var dateLine: String {
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "EEEE, MMMM d, yyyy"; return f.string(from: Date())
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "EEEE, MMMM d, yyyy"; return f.string(from: chosen == 0 ? Date() : edition.day)
     }
     private func rule(_ thick: Bool) -> some View {
         VStack(spacing: 2) { Rectangle().fill(ink).frame(height: thick ? 3 : 1); if thick { Rectangle().fill(ink).frame(height: 1) } }.padding(.vertical, 5)
@@ -215,10 +217,26 @@ private struct NewsPaperView: View {
     @AppStorage("dailyNewsOpens") private var opens = ""
     // Fixed while the paper is open, so stories never jump under the person's finger.
     @State private var order = DailyRanking.defaultOrder
+    /// "All", or the one topic the whole paper is limited to.
+    @AppStorage("dailyNewsOnly") private var only = "All"
+    @State private var editions = [EditionStore.current]
+    @State private var chosen = 0
+
+    private var edition: Edition { editions.indices.contains(chosen) ? editions[chosen] : EditionStore.current }
+    private var shown: [Story] { edition.stories.filter { only == "All" || DailyRanking.topic(group: $0.group, section: $0.section) == only } }
+    private var editionLabels: [String] {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "d MMM"
+        return editions.enumerated().map { $0.offset == 0 ? "Latest" : f.string(from: $0.element.day) }
+    }
+    private func pickerLabel(_ s: String) -> some View {
+        Text(s).font(PaperLook.font(size: 10, weight: .bold)).tracking(2).foregroundColor(downColor).padding(.vertical, 4)
+    }
 
     private func rank(_ s: Story) -> Int { order.firstIndex(of: DailyRanking.topic(group: s.group, section: s.section)) ?? order.count }
     private var groups: [(name: String, list: [Story])] {
-        let plain = ["TOP STORIES", "TECHNOLOGY", "SCIENCE", "NATURE"].map { name in (name: name, list: stories.filter { $0.group == name }) }
+        let list = shown
+        let names = list.reduce(into: [String]()) { if !$0.contains($1.group) { $0.append($1.group) } }
+        let plain = names.map { name in (name: name, list: list.filter { $0.group == name }) }
         if order == DailyRanking.defaultOrder { return plain }
         let sorted = plain.map { g in (name: g.name, list: g.list.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)) }
         return sorted.enumerated().sorted { a, b in (a.element.list.first.map(rank) ?? 99, a.offset) < (b.element.list.first.map(rank) ?? 99, b.offset) }.map(\.element)
@@ -233,7 +251,7 @@ private struct NewsPaperView: View {
 
     var body: some View {
         FoldSplit { paperPage } side: {
-            List(stories) { story in
+            List(shown) { story in
                 VStack(alignment: .leading) {
                     Text(story.section).font(.caption).foregroundStyle(.secondary)
                     Text(story.headline).font(PaperLook.font(.body))
@@ -264,6 +282,11 @@ private struct NewsPaperView: View {
                     rule(true)
                     Text(dateLine).font(PaperLook.font(.caption)).foregroundColor(ink).frame(maxWidth: .infinity)
                     rule(false)
+                    pickerLabel("EDITION")
+                    chips(editionLabels, selected: editionLabels.indices.contains(chosen) ? editionLabels[chosen] : "Latest") { chosen = editionLabels.firstIndex(of: $0) ?? 0 }
+                    pickerLabel("SHOW ONLY")
+                    chips(["All"] + DailyRanking.defaultOrder, selected: only) { only = $0 }
+                    if shown.isEmpty { note("No \(only) stories in this edition. Pick another date or topic above.").padding(.vertical, 16) }
 
                     ForEach(groups, id: \.name) { entry in
                         let group = entry.name, list = entry.list
@@ -283,71 +306,75 @@ private struct NewsPaperView: View {
                         }
                     }
 
-                    SectionBar(title: "US STOCK EXCHANGE")
-                    Text("FAANG & OTHERS").font(PaperLook.font(size: 11, weight: .bold)).tracking(2).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
-                    if let m = markets {
-                        if m.quotes.isEmpty { note(m.quoteError ?? "Market data unavailable.") }
-                        else {
-                            ForEach(m.quotes) { q in
-                                Button { if let url = DailyRanking.companyURL(q.symbol, target: companyTarget) { onOpenLink(url) } } label: { HStack {
-                                    VStack(alignment: .leading) { Text(q.symbol).font(PaperLook.font(.callout).bold()); Text(q.name).font(PaperLook.font(size: 11)).opacity(0.7) }
-                                    Spacer()
-                                    Text(String(format: "$%.2f", q.price)).font(.system(.callout, design: .monospaced)).padding(.trailing, 12)
-                                    Text((q.change >= 0 ? "▲ " : "▼ ") + String(format: "%+.2f%%", q.pct)).font(.system(.footnote, design: .monospaced).bold())
-                                        .foregroundColor(q.change >= 0 ? upColor : downColor)
-                                }.foregroundColor(ink).padding(.vertical, 3).contentShape(Rectangle()) }.buttonStyle(.plain)
-                                Rectangle().fill(ink.opacity(0.25)).frame(height: 1)
-                            }
-                            Text("Latest quotes from Twelve Data; may be delayed.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
-                        }
-                    } else { note("Setting the type…") }
-
-                    SectionBar(title: "EXCHANGE RATE")
-                    Text("1 USD buys you…").font(PaperLook.font(size: 13, weight: .bold).italic()).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .center).padding(.bottom, 6)
-                    if let m = markets {
-                        if m.rates.isEmpty { note(m.rateError ?? "Exchange rates unavailable.") }
-                        else {
-                            ForEach(rateRows + custom.filter { c in !rateRows.contains { $0.0 == c } }.map { ($0, currencyLabel($0)) }, id: \.0) { code, label in
-                                if let r = m.rates[code] {
-                                    VStack(spacing: 0) {
-                                        HStack { Text(label).font(PaperLook.font(.footnote).bold()); Spacer()
-                                            Text(String(format: r >= 1000 ? "%.0f" : (r >= 100 ? "%.2f" : "%.4f"), r)).font(.system(.callout, design: .monospaced)) }.padding(.vertical, 3)
-                                        Rectangle().fill(ink.opacity(0.25)).frame(height: 1)
-                                    }.foregroundColor(ink)
+                    if only == "All" || only == "Economy" {
+                        SectionBar(title: "US STOCK EXCHANGE")
+                        Text("FAANG & OTHERS").font(PaperLook.font(size: 11, weight: .bold)).tracking(2).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
+                        if let m = markets {
+                            if m.quotes.isEmpty { note(m.quoteError ?? "Market data unavailable.") }
+                            else {
+                                ForEach(m.quotes) { q in
+                                    Button { if let url = DailyRanking.companyURL(q.symbol, target: companyTarget) { onOpenLink(url) } } label: { HStack {
+                                        VStack(alignment: .leading) { Text(q.symbol).font(PaperLook.font(.callout).bold()); Text(q.name).font(PaperLook.font(size: 11)).opacity(0.7) }
+                                        Spacer()
+                                        Text(String(format: "$%.2f", q.price)).font(.system(.callout, design: .monospaced)).padding(.trailing, 12)
+                                        Text((q.change >= 0 ? "▲ " : "▼ ") + String(format: "%+.2f%%", q.pct)).font(.system(.footnote, design: .monospaced).bold())
+                                            .foregroundColor(q.change >= 0 ? upColor : downColor)
+                                    }.foregroundColor(ink).padding(.vertical, 3).contentShape(Rectangle()) }.buttonStyle(.plain)
+                                    Rectangle().fill(ink.opacity(0.25)).frame(height: 1)
                                 }
+                                Text("Latest quotes from Twelve Data; may be delayed.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
                             }
-                            Text("Iranian figures follow the rates provider; the open-market rate in Iran can differ.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
-                        }
-                    } else { note("Setting the type…") }
+                        } else { note("Setting the type…") }
 
-                    SectionBar(title: "ISLAMIC PRAYER TIMINGS")
-                    if let m = markets {
-                        if m.prayers.isEmpty { note(m.prayerError ?? "Prayer times unavailable.") }
-                        else {
-                            chips(prayerSchools.filter { m.prayers[$0] != nil }, selected: school) { school = $0 }
-                            chips(prayerCities, selected: city) { city = $0 }.padding(.top, 6)
-                            if let times = m.prayers[school]?[city] ?? m.prayers[school]?.values.first {
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
-                                    ForEach(Array(prayerNames.enumerated()), id: \.offset) { i, n in
-                                        VStack(spacing: 2) {
-                                            Text(n.uppercased()).font(PaperLook.font(size: 10, weight: .bold)).tracking(2).foregroundColor(downColor)
-                                            Text(times[i]).font(PaperLook.font(.callout).bold()).foregroundColor(ink)
-                                        }
+                        SectionBar(title: "EXCHANGE RATE")
+                        Text("1 USD buys you…").font(PaperLook.font(size: 13, weight: .bold).italic()).foregroundColor(ink).frame(maxWidth: .infinity, alignment: .center).padding(.bottom, 6)
+                        if let m = markets {
+                            if m.rates.isEmpty { note(m.rateError ?? "Exchange rates unavailable.") }
+                            else {
+                                ForEach(rateRows + custom.filter { c in !rateRows.contains { $0.0 == c } }.map { ($0, currencyLabel($0)) }, id: \.0) { code, label in
+                                    if let r = m.rates[code] {
+                                        VStack(spacing: 0) {
+                                            HStack { Text(label).font(PaperLook.font(.footnote).bold()); Spacer()
+                                                Text(String(format: r >= 1000 ? "%.0f" : (r >= 100 ? "%.2f" : "%.4f"), r)).font(.system(.callout, design: .monospaced)) }.padding(.vertical, 3)
+                                            Rectangle().fill(ink.opacity(0.25)).frame(height: 1)
+                                        }.foregroundColor(ink)
                                     }
-                                }.padding(.top, 10)
-                            } else { note("No timings for this selection.") }
-                            Button { onOpenLink(dawnPrayers) } label: {
-                                Text("Prayer Timings from Dawn Newspaper Pakistan").font(PaperLook.font(size: 11, weight: .bold).italic()).foregroundColor(downColor).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                            }.buttonStyle(.plain).padding(.top, 8)
-                        }
-                    } else { note("Setting the type…") }
+                                }
+                                Text("Iranian figures follow the rates provider; the open-market rate in Iran can differ.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
+                            }
+                        } else { note("Setting the type…") }
+                    }
+
+                    if only == "All" {
+                        SectionBar(title: "ISLAMIC PRAYER TIMINGS")
+                        if let m = markets {
+                            if m.prayers.isEmpty { note(m.prayerError ?? "Prayer times unavailable.") }
+                            else {
+                                chips(prayerSchools.filter { m.prayers[$0] != nil }, selected: school) { school = $0 }
+                                chips(prayerCities, selected: city) { city = $0 }.padding(.top, 6)
+                                if let times = m.prayers[school]?[city] ?? m.prayers[school]?.values.first {
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
+                                        ForEach(Array(prayerNames.enumerated()), id: \.offset) { i, n in
+                                            VStack(spacing: 2) {
+                                                Text(n.uppercased()).font(PaperLook.font(size: 10, weight: .bold)).tracking(2).foregroundColor(downColor)
+                                                Text(times[i]).font(PaperLook.font(.callout).bold()).foregroundColor(ink)
+                                            }
+                                        }
+                                    }.padding(.top, 10)
+                                } else { note("No timings for this selection.") }
+                                Button { onOpenLink(dawnPrayers) } label: {
+                                    Text("Prayer Timings from Dawn Newspaper Pakistan").font(PaperLook.font(size: 11, weight: .bold).italic()).foregroundColor(downColor).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                                }.buttonStyle(.plain).padding(.top, 8)
+                            }
+                        } else { note("Setting the type…") }
+                    }
 
                     rule(true).padding(.top, 14)
-                    Text(editionNote).font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).frame(maxWidth: .infinity)
+                    Text(edition.note).font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).frame(maxWidth: .infinity)
                 }.padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: 720)
             }
         }
-        .onAppear { order = DailyRanking.effectiveOrder(own: DailyRanking.clean(topicOrder), opens: DailyRanking.opens(opens), learn: learn) }
+        .onAppear { EditionStore.save(); editions = EditionStore.all(); order = DailyRanking.effectiveOrder(own: DailyRanking.clean(topicOrder), opens: DailyRanking.opens(opens), learn: learn) }
         .task(id: customCsv) { markets = nil; markets = await loadMarkets(custom: custom) }
     }
 }
@@ -364,6 +391,7 @@ struct DailyHydrogenSettingsView: View {
     @AppStorage("dailyNewsLearn") private var learn = true
     @AppStorage("dailyNewsTopicOrder") private var topicOrder = ""
     @AppStorage("dailyNewsOpens") private var opens = ""
+    @AppStorage("dailyNewsOnly") private var only = "All"
 
     private var list: [String] { customCsv.split(separator: ",").map(String.init).filter { $0.count == 3 } }
     private var known: Bool { code.count == 3 && Locale.commonISOCurrencyCodes.contains(code) }
@@ -371,6 +399,9 @@ struct DailyHydrogenSettingsView: View {
     var body: some View {
         Form {
             PaperCustomiseSection()
+            Section {
+                Picker("Show only", selection: $only) { ForEach(["All"] + DailyRanking.defaultOrder, id: \.self) { Text($0) } }
+            } footer: { Text("Fill the whole paper with one kind of story, such as only Sport or only Technology. Economy keeps the share prices and exchange rates; the other topics leave them out.") }
             Section {
                 Picker("Tapping a company opens", selection: $companyTarget) { ForEach(DailyRanking.companyTargets, id: \.self) { Text($0) } }
             } footer: { Text("What opens when you tap a company in the share prices list.") }

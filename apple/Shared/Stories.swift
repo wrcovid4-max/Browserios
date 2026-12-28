@@ -40,4 +40,12 @@ let stories: [Story] = [
         summary: "They survive months of darkness and near-starvation.", source: "ScienceDaily", url: "https://www.sciencedaily.com/news/top/science/"),
     Story(group: "NATURE", section: "CONSERVATION", headline: "Columbia River wetlands keep a wildlife corridor alive",
         summary: "Climate change is adding pressure as some wetlands dry out.", source: "Mongabay", url: "https://news.mongabay.com/2026/12/columbia-river-headwaters-offer-connected-lands-for-wildlife-even-as-climate-warms/"),
+    Story(group: "SPORT", section: "FOOTBALL", headline: "Crystal Palace hold leaders Arsenal to a 1-1 draw",
+        summary: "Disasi’s late header cancels out Havertz’s goal and leaves Arsenal four points ahead of Manchester City.", source: "ESPN", url: "https://www.espn.com.au/football/report/_/gameId/401878735"),
+    Story(group: "SPORT", section: "CRICKET", headline: "New Zealand push for a first-innings lead at the MCG",
+        summary: "Australia went into day three of the Boxing Day Test needing early wickets.", source: "ABC News", url: "https://www.abc.net.au/news/2026-12-28/australia-vs-new-zealand-boxing-day-test-live-updates-day-three/107534726"),
+    Story(group: "SPORT", section: "NFL", headline: "Jaguars clinch the AFC South",
+        summary: "Trevor Lawrence threw two touchdowns on his return as Jacksonville beat Dallas 30-24.", source: "KORN News Radio", url: "https://kornradio.com/sports/monday-sports-december-28-2026/"),
+    Story(group: "SPORT", section: "NBA", headline: "Warriors edge the Timberwolves by one point",
+        summary: "Golden State won 105-104, but Stephen Curry hurt his right knee and needs a scan.", source: "KORN News Radio", url: "https://kornradio.com/sports/monday-sports-december-28-2026/"),
 ]
