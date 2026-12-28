@@ -208,6 +208,28 @@ private struct NewsPaperView: View {
     @AppStorage("paperSyncFont") private var syncFont = false
     @AppStorage(AppFont.key) private var appFont = "default"
     @State private var translateText = ""
+    @EnvironmentObject private var store: BrowserStore
+    @AppStorage("dailyNewsCompanyTarget") private var companyTarget = "Wikipedia"
+    @AppStorage("dailyNewsLearn") private var learn = true
+    @AppStorage("dailyNewsTopicOrder") private var topicOrder = ""
+    @AppStorage("dailyNewsOpens") private var opens = ""
+    // Fixed while the paper is open, so stories never jump under the person's finger.
+    @State private var order = DailyRanking.defaultOrder
+
+    private func rank(_ s: Story) -> Int { order.firstIndex(of: DailyRanking.topic(group: s.group, section: s.section)) ?? order.count }
+    private var groups: [(name: String, list: [Story])] {
+        let plain = ["TOP STORIES", "TECHNOLOGY", "SCIENCE", "NATURE"].map { name in (name: name, list: stories.filter { $0.group == name }) }
+        if order == DailyRanking.defaultOrder { return plain }
+        let sorted = plain.map { g in (name: g.name, list: g.list.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)) }
+        return sorted.enumerated().sorted { a, b in (a.element.list.first.map(rank) ?? 99, a.offset) < (b.element.list.first.map(rank) ?? 99, b.offset) }.map(\.element)
+    }
+    /// Nothing is learnt in a private tab or while history is off.
+    private func open(_ s: Story) {
+        if learn && !store.state.settings.features.disableHistory && store.activeTab?.isPrivate != true {
+            opens = DailyRanking.adding(DailyRanking.topic(group: s.group, section: s.section), to: opens)
+        }
+        onOpenLink(s.url)
+    }
 
     var body: some View {
         FoldSplit { paperPage } side: {
@@ -243,11 +265,11 @@ private struct NewsPaperView: View {
                     Text(dateLine).font(PaperLook.font(.caption)).foregroundColor(ink).frame(maxWidth: .infinity)
                     rule(false)
 
-                    ForEach(["TOP STORIES", "TECHNOLOGY", "SCIENCE", "NATURE"], id: \.self) { group in
-                        let list = stories.filter { $0.group == group }
+                    ForEach(groups, id: \.name) { entry in
+                        let group = entry.name, list = entry.list
                         SectionBar(title: group)
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, st in
-                            Button { onOpenLink(st.url) } label: {
+                            Button { open(st) } label: {
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(st.section).font(PaperLook.font(size: 10, weight: .bold)).tracking(2).foregroundColor(downColor)
                                     Text(st.headline).font(PaperLook.font(size: (group == "TOP STORIES" && i == 0) ? 24 : 18, weight: .bold)).foregroundColor(ink)
@@ -267,13 +289,13 @@ private struct NewsPaperView: View {
                         if m.quotes.isEmpty { note(m.quoteError ?? "Market data unavailable.") }
                         else {
                             ForEach(m.quotes) { q in
-                                HStack {
+                                Button { if let url = DailyRanking.companyURL(q.symbol, target: companyTarget) { onOpenLink(url) } } label: { HStack {
                                     VStack(alignment: .leading) { Text(q.symbol).font(PaperLook.font(.callout).bold()); Text(q.name).font(PaperLook.font(size: 11)).opacity(0.7) }
                                     Spacer()
                                     Text(String(format: "$%.2f", q.price)).font(.system(.callout, design: .monospaced)).padding(.trailing, 12)
                                     Text((q.change >= 0 ? "▲ " : "▼ ") + String(format: "%+.2f%%", q.pct)).font(.system(.footnote, design: .monospaced).bold())
                                         .foregroundColor(q.change >= 0 ? upColor : downColor)
-                                }.foregroundColor(ink).padding(.vertical, 3)
+                                }.foregroundColor(ink).padding(.vertical, 3).contentShape(Rectangle()) }.buttonStyle(.plain)
                                 Rectangle().fill(ink.opacity(0.25)).frame(height: 1)
                             }
                             Text("Latest quotes from Twelve Data; may be delayed.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
@@ -325,6 +347,7 @@ private struct NewsPaperView: View {
                 }.padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: 720)
             }
         }
+        .onAppear { order = DailyRanking.effectiveOrder(own: DailyRanking.clean(topicOrder), opens: DailyRanking.opens(opens), learn: learn) }
         .task(id: customCsv) { markets = nil; markets = await loadMarkets(custom: custom) }
     }
 }
@@ -337,6 +360,10 @@ struct DailyHydrogenSettingsView: View {
     @AppStorage("dailyNewsPaperEnabled") private var paperEnabled = true
     @AppStorage("dailyNewsCurrencies") private var customCsv = ""
     @State private var code = ""
+    @AppStorage("dailyNewsCompanyTarget") private var companyTarget = "Wikipedia"
+    @AppStorage("dailyNewsLearn") private var learn = true
+    @AppStorage("dailyNewsTopicOrder") private var topicOrder = ""
+    @AppStorage("dailyNewsOpens") private var opens = ""
 
     private var list: [String] { customCsv.split(separator: ",").map(String.init).filter { $0.count == 3 } }
     private var known: Bool { code.count == 3 && Locale.commonISOCurrencyCodes.contains(code) }
@@ -344,6 +371,25 @@ struct DailyHydrogenSettingsView: View {
     var body: some View {
         Form {
             PaperCustomiseSection()
+            Section {
+                Picker("Tapping a company opens", selection: $companyTarget) { ForEach(DailyRanking.companyTargets, id: \.self) { Text($0) } }
+            } footer: { Text("What opens when you tap a company in the share prices list.") }
+            Section {
+                Toggle("Show more of what I read", isOn: $learn)
+                let shown = DailyRanking.effectiveOrder(own: DailyRanking.clean(topicOrder), opens: DailyRanking.opens(opens), learn: learn)
+                ForEach(shown, id: \.self) { topic in
+                    HStack {
+                        Text(topic)
+                        Spacer()
+                        // Moving a topic by hand means the person wants their own order, so learning is switched off.
+                        ForEach([(-1, "chevron.up", "Move up"), (1, "chevron.down", "Move down")], id: \.0) { by, icon, label in
+                            Button { topicOrder = DailyRanking.move(shown, topic, by: by).joined(separator: ","); learn = false } label: { Image(systemName: icon) }
+                                .buttonStyle(.borderless).accessibilityLabel("\(label) \(topic)")
+                        }
+                    }
+                }
+                if !opens.isEmpty { Button("Forget what I read") { opens = "" } }
+            } header: { Text("Story order") } footer: { Text("Hydrogen counts which kind of story you open, on this device only, and moves those higher after a few opens. Moving a topic yourself turns that off.") }
             Section {
                 Toggle("Daily Hydrogen pop-up", isOn: $popupEnabled).disabled(!paperEnabled)
                 Text("Show the “Daily Business News” pop-up the first time you open Home each day.").font(.footnote).foregroundColor(.secondary)

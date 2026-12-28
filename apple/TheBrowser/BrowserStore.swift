@@ -39,6 +39,9 @@ final class BrowserStore: ObservableObject {
     @Published var linkPreview: LinkPreviewItem?
     @Published var chromeHiddenTab: String?     // the tab whose bars are tucked away while scrolling
     private var chromeToggledAt = Date.distantPast
+    @Published var docsTypingTab: String?       // Google Docs focus mode: the tab being typed in
+    @Published var hoverTabId: String?          // the tab the pointer is resting on
+    private var loadStarted: [String: Date] = [:]
     @Published var routePrompt: RoutePromptInfo?
     @Published var pendingSend: PendingSend?
     @Published var permissionPrompt: PermissionPrompt?
@@ -322,6 +325,15 @@ final class BrowserStore: ObservableObject {
         return c
     }
 
+    /// Counts a menu command, only if Feature use is switched on and never for a private tab.
+    func countUse(_ name: String) { if activeTab?.isPrivate != true { TelemetryStore.shared.record("usage", name) } }
+
+    func isLoaded(_ tabId: String) -> Bool { sessions[tabId] != nil }
+    func showHover(_ tabId: String) {
+        hoverTabId = tabId
+        if let s = sessions[tabId] { Task { if let image = await s.snapshot() { thumbs[tabId] = image } } }
+    }
+
     func copyLink(_ url: String) {
         #if canImport(UIKit)
         UIPasteboard.general.string = url
@@ -355,6 +367,8 @@ final class BrowserStore: ObservableObject {
             self.applySiteAppearance(id, url)
             self.finishUnblockedReload(id)
             self.maybeAutoReader(id, url)
+            if self.state.settings.docsFocusMode, DocsFocus.applies(to: url) { _ = await self.sessions[id]?.evaluateString(DocsFocus.script) }
+            if let started = self.loadStarted.removeValue(forKey: id), !cur.isPrivate { TelemetryStore.shared.record("performance", Telemetry.loadBucket(Date().timeIntervalSince(started))) }
         } }
         s.onShieldEvent = { [weak self] e, host in Task { @MainActor in
             guard let self else { return }
@@ -364,8 +378,13 @@ final class BrowserStore: ObservableObject {
             self.pageShield[id] = ps
         } }
         s.onSecurityBlock = { [weak self] b in Task { @MainActor in self?.securityBlocks[id] = b } }
-        s.onPageCommitted = { [weak self] _ in Task { @MainActor in self?.pageShield[id] = PageShield(); self?.securityBlocks[id] = nil; if self?.chromeHiddenTab == id { self?.chromeHiddenTab = nil } } }
+        s.onPageCommitted = { [weak self] _ in Task { @MainActor in self?.pageShield[id] = PageShield(); self?.securityBlocks[id] = nil; if self?.chromeHiddenTab == id { self?.chromeHiddenTab = nil }; if self?.docsTypingTab == id { self?.docsTypingTab = nil }; self?.loadStarted[id] = Date() } }
         s.onScrollBars = { [weak self] hidden in Task { @MainActor in self?.setBarsHidden(id, hidden) } }
+        s.onDocsTyping = { [weak self] typing in Task { @MainActor in
+            guard let self else { return }
+            if typing { if self.state.settings.docsFocusMode && id == self.state.activeTabId { self.docsTypingTab = id } }
+            else if self.docsTypingTab == id { self.docsTypingTab = nil }
+        } }
         s.canPreviewLinks = { [weak self] in self?.state.settings.linkPreviews == true && !t.isPrivate }
         s.onPreviewLink = { [weak self] url in Task { @MainActor in self?.linkPreview = LinkPreviewItem(url: url) } }
         s.onCopyLink = { [weak self] url in Task { @MainActor in self?.copyLink(url) } }

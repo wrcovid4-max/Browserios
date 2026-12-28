@@ -173,6 +173,8 @@ struct Settings: Codable, Hashable {
     var compactBarButtons: [String] = ["back", "forward"]   // buttons kept in the toolbar when the search bar is compact: home, back, forward, tabs, bookmark
     var immersiveScroll = false        // hide the bars while scrolling down a page; they return on scrolling up
     var linkPreviews = true            // long-press a link to preview it in a small window
+    var tabHoverPreview = true         // a picture of the page when the pointer rests on a tab
+    var docsFocusMode = false          // Google Docs: hide the toolbars once you start typing
     var showRecents = true             // recent pages on Home
     var recentPagesCount = 5           // 1...10
     var toolbarLeft = ToolbarButtons.defaultLeft
@@ -219,6 +221,8 @@ struct Settings: Codable, Hashable {
         features = (try? c.decodeIfPresent(FeatureSettings.self, forKey: .features)) ?? FeatureSettings()
         immersiveScroll = try c.decodeIfPresent(Bool.self, forKey: .immersiveScroll) ?? false
         linkPreviews = try c.decodeIfPresent(Bool.self, forKey: .linkPreviews) ?? true
+        tabHoverPreview = try c.decodeIfPresent(Bool.self, forKey: .tabHoverPreview) ?? true
+        docsFocusMode = try c.decodeIfPresent(Bool.self, forKey: .docsFocusMode) ?? false
         showRecents = try c.decodeIfPresent(Bool.self, forKey: .showRecents) ?? true
         recentPagesCount = try c.decodeIfPresent(Int.self, forKey: .recentPagesCount) ?? 5
         toolbarLeft = try c.decodeIfPresent([String].self, forKey: .toolbarLeft) ?? ToolbarButtons.defaultLeft
@@ -230,7 +234,7 @@ struct Settings: Codable, Hashable {
         case littleWindowForExternal, preferOnDeviceAI, readerFontPx, readerTheme, readerLineHeight, readerMarginPx
         case shield, netSpeed, theme, openPdfInViewer, privateAutoLock, passwordManager, neverSavePasswords, permissionDefaults, permissionExpiryHours, inactivityRevokeDays, searchToPage, funFacts
         case progressBarColor, searchBarPosition, searchBarStyle, compactBarButtons, progressStyle, fillUsesAppIcon, defaultZoom, features
-        case immersiveScroll, linkPreviews, showRecents, recentPagesCount, toolbarLeft, toolbarRight
+        case immersiveScroll, linkPreviews, showRecents, recentPagesCount, toolbarLeft, toolbarRight, tabHoverPreview, docsFocusMode
     }
 }
 

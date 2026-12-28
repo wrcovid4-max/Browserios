@@ -65,6 +65,7 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     var onPageCommitted: ((String) -> Void)?
     var onPDF: ((URL) -> Void)?
     var onScrollBars: ((Bool) -> Void)?
+    var onDocsTyping: ((Bool) -> Void)?
     var onPreviewLink: ((String) -> Void)?
     var onCopyLink: ((String) -> Void)?
     var canPreviewLinks: () -> Bool = { false }
@@ -218,6 +219,7 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     func handlePageMessage(_ body: String, origin: String, isMainFrame: Bool) {
         guard let sep = body.firstIndex(of: "|") else { return }
         let type = String(body[..<sep]), rest = String(body[body.index(after: sep)...])
+        if type == "docs" { if isMainFrame && origin == "https://docs.google.com" { onDocsTyping?(rest == "typing") }; return }
         if type == "ev", let e = ShieldEvent(rawValue: rest) {
             guard context.shield.enabled, !context.shield.siteOff.contains(webView.url?.host?.lowercased() ?? "") else { return }
             onShieldEvent?(e, webView.url?.host ?? "")

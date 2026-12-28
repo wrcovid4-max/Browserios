@@ -6,6 +6,12 @@ struct HydrogenApp: App {
     @Environment(\.scenePhase) private var phase
     @AppStorage(AppFont.key) private var appFont = "default"
 
+    init() {
+        #if os(iOS)
+        CrashReports.shared.start()   // counts nothing unless crash reports are switched on
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView().modifier(OnscreenPage())

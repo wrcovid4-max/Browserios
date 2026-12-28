@@ -38,6 +38,7 @@ struct ContentView: View {
                     }
                     if store.geminiOpen && wide { Divider(); GeminiPanel().frame(width: 360) }
                 }
+                .overlay(alignment: .topLeading) { TabHoverCard() }
             }
             .navigationSplitViewStyle(.balanced)
             .sheet(isPresented: Binding(get: { store.geminiOpen && !wide }, set: { store.geminiOpen = $0 })) { GeminiPanel() }
@@ -199,6 +200,7 @@ struct SidebarView: View {
             Button { store.close(t.id) } label: { Image(systemName: "xmark").font(.caption) }.buttonStyle(.borderless)
         }
         .contentShape(Rectangle())
+        .modifier(TabHover(id: t.id))
         .listRowBackground(store.state.activeTabId == t.id ? Color.accentColor.opacity(0.15) : Color.clear)
         .onTapGesture { store.select(t.id) }
         .draggable(t.id)
@@ -246,6 +248,7 @@ struct CompactTabRail: View {
                                             in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                        .modifier(TabHover(id: tab.id))
                         .accessibilityLabel(tab.displayTitle)
                         .contextMenu {
                             Button(tab.pinned ? "Unpin" : "Pin") { store.togglePin(tab.id) }
@@ -304,8 +307,9 @@ struct DetailView: View {
         return ["tabs", "bookmark"].filter { store.state.settings.compactBarButtons.contains($0) }
     }
     private var barsHidden: Bool {
-        guard store.state.settings.immersiveScroll, let t = store.activeTab, !t.url.isEmpty else { return false }
-        return store.chromeHiddenTab == t.id
+        guard let t = store.activeTab, !t.url.isEmpty else { return false }
+        if store.state.settings.docsFocusMode && store.docsTypingTab == t.id { return true }
+        return store.state.settings.immersiveScroll && store.chromeHiddenTab == t.id
     }
     var body: some View {
         ZStack {
@@ -336,19 +340,19 @@ struct DetailView: View {
                 }.buttonStyle(SpringButtonStyle())
                 Menu {
                   if store.activeTab?.url.isEmpty ?? true { HomeMenuContent(pdfPicking: $pdfPicking) } else {
-                    Button("Open PDF…") { pdfPicking = true }
-                    Button("Reader view") { store.openReader() }
-                    Button("Save for offline reading") { store.saveOffline() }
-                    Button("Clip to research note") { store.clipToNote(nil) }
-                    Button("Print") { store.activeSession?.printPage() }
+                    Button("Open PDF…") { store.countUse("Open PDF"); pdfPicking = true }
+                    Button("Reader view") { store.countUse("Reader view"); store.openReader() }
+                    Button("Save for offline reading") { store.countUse("Save for offline reading"); store.saveOffline() }
+                    Button("Clip to research note") { store.countUse("Clip to research note"); store.clipToNote(nil) }
+                    Button("Print") { store.countUse("Print"); store.activeSession?.printPage() }
                     PageToolsButtons(session: store.activeSession)
-                    Button("Open in Little window") { if let u = store.activeTab?.url, !u.isEmpty { openWindow(id: "little", value: u) } }
-                    Button("Open in split view") { store.state.splitTabId = store.state.activeTabId }
-                    Button("View archived copy") { if let u = store.activeTab?.url, u.hasPrefix("http") { store.navigate("https://web.archive.org/web/" + u, inNewTab: true) } }
-                    Button("Organize tabs by topic") { store.organizeTabsByTopic() }
-                    if store.state.tabs.contains(where: { $0.isPrivate }) { Button("Lock private tabs") { store.lockPrivate() } }
-                    Button("Security & Privacy Centre") { store.settingsSection = "security" }
-                    Button("Reload without blocking") { store.reloadWithoutBlocking() }
+                    Button("Open in Little window") { store.countUse("Open in Little window"); if let u = store.activeTab?.url, !u.isEmpty { openWindow(id: "little", value: u) } }
+                    Button("Open in split view") { store.countUse("Open in split view"); store.state.splitTabId = store.state.activeTabId }
+                    Button("View archived copy") { store.countUse("View archived copy"); if let u = store.activeTab?.url, u.hasPrefix("http") { store.navigate("https://web.archive.org/web/" + u, inNewTab: true) } }
+                    Button("Organize tabs by topic") { store.countUse("Organize tabs by topic"); store.organizeTabsByTopic() }
+                    if store.state.tabs.contains(where: { $0.isPrivate }) { Button("Lock private tabs") { store.countUse("Lock private tabs"); store.lockPrivate() } }
+                    Button("Security & Privacy Centre") { store.countUse("Security & Privacy Centre"); store.settingsSection = "security" }
+                    Button("Reload without blocking") { store.countUse("Reload without blocking"); store.reloadWithoutBlocking() }
                   }
                     if !compact { HiddenToolbarMenuItems(ids: ToolbarButtons.hidden(left: leftButtons, right: rightButtons)) }
                 } label: { Image(systemName: "ellipsis.circle") }

@@ -256,7 +256,7 @@ struct SecurityCentreView: View {
                 }
             }
             Section("How your data is handled") {
-                Text("• No analytics, no telemetry, no accounts. History stays on this device and is never sent for analytics or to a security provider.\n• Safe Browsing is Apple's Fraudulent Website Warning in WebKit (Google Safe Browsing, or Tencent in mainland China). It checks a local list and may send partial URL hashes for matches. That is the only security provider.\n• Optional, off unless you use them: search suggestions (your typing goes to the search engine), Gemini (only what you confirm), the breach check (first 5 characters of a password hash).\n• Private browsing doesn't make you anonymous: websites, your network and your internet provider can still see your activity.").font(.footnote)
+                Text("• No third-party analytics and no accounts. Telemetry is off unless you turn it on in Settings → Privacy, counts stay on this device, and nothing is sent. History stays on this device and is never sent for analytics or to a security provider.\n• Safe Browsing is Apple's Fraudulent Website Warning in WebKit (Google Safe Browsing, or Tencent in mainland China). It checks a local list and may send partial URL hashes for matches. That is the only security provider.\n• Optional, off unless you use them: search suggestions (your typing goes to the search engine), Gemini (only what you confirm), the breach check (first 5 characters of a password hash).\n• Private browsing doesn't make you anonymous: websites, your network and your internet provider can still see your activity.").font(.footnote)
             }
         }.listStyle(.insetGrouped).navigationTitle("Security & Privacy")
     }
@@ -282,7 +282,7 @@ struct SecurityCentreView: View {
         out.append(CheckItem(title: "Compromised passwords", status: store.breachResult == nil ? .notChecked : (store.breachResult!.hasPrefix("0") ? .secure : .attention), detail: store.breachResult ?? "Not run. Use “Check for breaches” in Passwords."))
         out.append(CheckItem(title: "Private browsing lock", status: !Vault.isAvailable ? .unsupported : (s.settings.privateAutoLock ? .secure : .attention), detail: !Vault.isAvailable ? "No passcode is set on this device." : "Private tabs lock when you leave the app and need Face ID, Touch ID or your passcode."))
         out.append(CheckItem(title: "Passkeys / WebAuthn", status: .notChecked, detail: "Needs Apple's browser entitlements for third-party browsers; test on your device."))
-        out.append(CheckItem(title: "Telemetry", status: .secure, detail: "TheBrowser contains no analytics or telemetry."))
+        out.append(CheckItem(title: "Telemetry", status: .secure, detail: TelemetryStore.shared.data.enabled.isEmpty ? "Telemetry is off. No third-party analytics." : "Counted on this device only; nothing is sent. No third-party analytics."))
         return out
     }
 }

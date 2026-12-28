@@ -67,18 +67,41 @@ struct BookmarksSettingsView: View {
     @State private var q = ""
     @State private var exporting = false
     @State private var importing = false
+    @State private var addingShared = false
+    @State private var movingId: String?
+    @State private var folderName = ""
     var body: some View {
         let pid = store.activeSpace.profileId
         let list = store.state.bookmarks.filter { $0.profileId == pid && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q) || $0.url.localizedCaseInsensitiveContains(q)) }
         Form {
             Section { TextField("Search bookmarks", text: $q); HStack { Button("Import (HTML)") { importing = true }; Button("Export (HTML)") { exporting = true } } }
+            Section {
+                let all = store.state.bookmarks.filter { $0.profileId == pid }
+                ForEach(Array(Set(all.map(\.folder).filter { !$0.isEmpty })).sorted(), id: \.self) { folder in
+                    let inside = all.filter { $0.folder == folder }
+                    HStack {
+                        Text("📁 \(folder) (\(inside.count))")
+                        Spacer()
+                        ShareLink(item: SharedFolder.encode(folder, inside.map { ($0.title, $0.url) })) { Image(systemName: "square.and.arrow.up") }
+                            .buttonStyle(.borderless).accessibilityLabel("Share folder \(folder)")
+                    }
+                }
+                Button("Add a shared folder…") { addingShared = true }
+            } header: { Text("Folders") } footer: { Text("Press and hold a bookmark to put it in a folder. A shared folder is plain text you can send through any app; it works with Hydrogen on Android too.") }
             ForEach(list) { b in
                 VStack(alignment: .leading) {
                     Text(b.title.isEmpty ? b.url : b.title).lineLimit(1); Text(b.url).font(.caption).foregroundColor(.secondary).lineLimit(1)
                     if !b.folder.isEmpty { Text("📁 \(b.folder)").font(.caption2) }
                 }.onTapGesture { store.settingsSection = nil; store.navigate(b.url, inNewTab: true) }
+                .contextMenu { Button("Move to folder…", systemImage: "folder") { folderName = b.folder; movingId = b.id } }
             }.onDelete { idx in let ids = idx.map { list[$0].id }; store.state.bookmarks.removeAll { ids.contains($0.id) } }
         }.formStyle(.grouped).buttonStyle(SpringRowButtonStyle()).navigationTitle("Bookmarks")
+        .sheet(isPresented: $addingShared) { AddSharedFolderView() }
+        .alert("Move to folder", isPresented: Binding(get: { movingId != nil }, set: { if !$0 { movingId = nil } })) {
+            TextField("Folder name (empty for none)", text: $folderName)
+            Button("Move") { if let i = store.state.bookmarks.firstIndex(where: { $0.id == movingId }) { store.state.bookmarks[i].folder = folderName.trimmingCharacters(in: .whitespaces) }; movingId = nil }
+            Button("Cancel", role: .cancel) { movingId = nil }
+        }
         .fileExporter(isPresented: $exporting, document: TextDocument(BookmarksIO.export(store.state.bookmarks.filter { $0.profileId == pid })), contentType: .html, defaultFilename: "thebrowser-bookmarks") { _ in }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.html, .plainText]) { r in
             guard case .success(let u) = r, u.startAccessingSecurityScopedResource() else { return }
@@ -216,6 +239,7 @@ struct PrivacySettingsView: View {
                         var l = store.state.settings.features.privateSpaceIds; l.removeAll { $0 == sp.id }; if on { l.append(sp.id) }; store.state.settings.features.privateSpaceIds = l }))
                 }
             } header: { Text("History and private mode") } footer: { Text("Private browsing data never reaches history, bookmarks, recaps or sync. Private Spaces are never synced.") }
+            TelemetrySection()
             Section("Secure DNS") {
                 Text("Encrypted DNS is a system setting on Apple platforms (a DNS settings profile or your router). WKWebView can't set it per app.").font(.footnote)
             }

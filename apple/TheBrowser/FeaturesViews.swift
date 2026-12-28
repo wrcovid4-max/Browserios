@@ -10,6 +10,9 @@ struct FeaturesSettingsView: View {
                 Picker("Tab switcher", selection: $store.state.settings.features.tabSwitcherView) { Text("Grid").tag("grid"); Text("List").tag("list") }
                 Picker("Sort tabs", selection: $store.state.settings.features.tabSwitcherSort) { Text("Recent").tag("recent"); Text("Title").tag("title"); Text("Website").tag("domain"); Text("Order opened").tag("opened") }
             }
+            Section {
+                Toggle("Preview a tab on hover", isOn: $store.state.settings.tabHoverPreview)
+            } footer: { Text("Rest a trackpad or mouse pointer on a tab in the sidebar to see a picture of its page.") }
         }.formStyle(.grouped).navigationTitle("Tabs & input")
     }
 }
@@ -41,6 +44,9 @@ struct BrowsingSettingsView: View {
                 Toggle("Preview links in a small window", isOn: $store.state.settings.linkPreviews)
                 Toggle("Open links from other apps in a Little window", isOn: $store.state.settings.littleWindowForExternal)
             }
+            Section {
+                Toggle("Google Docs focus mode", isOn: $store.state.settings.docsFocusMode)
+            } footer: { Text("In a Google Docs document, pick your font and size first. Once you start typing, the Docs toolbars and Hydrogen's bars go away; ☰ at the top right brings them back. It needs the desktop version of Docs, which iPad shows by default.") }
             Section {
                 Toggle("Open articles in Reader view", isOn: $store.state.settings.features.autoReader)
                 Picker("Reader font", selection: $store.state.settings.features.readerFont) { Text("Default").tag("default"); Text("Serif").tag("serif"); Text("Monospace").tag("mono") }

@@ -13,13 +13,15 @@ Last compared: 27 December 2026. Found by searching both codebases, so it may no
 - Choose, hide and reorder toolbar buttons (either side of the address bar)
 - Link preview window on long press
 - Recent pages on Home
+- Coloured find in page and the summarise gesture (already there)
+- Google Docs focus mode (needs the desktop version of Docs)
+- Tab hover preview (pointer only; no memory figure, WebKit doesn't report one)
+- Daily Hydrogen: what a company link opens, and story order
+- Shared bookmark folders, in the same text format as Android
+- Telemetry: opt-in, counted on the device, never sent; crash kinds come from Apple's MetricKit
 
 ## Still missing on iOS
-- Google Docs focus mode
-- Tab hover preview
-- Daily Hydrogen: what a company link opens, story order
-- Shared folders
-- Telemetry (opt-in)
+- Nothing from the last comparison. Android changes made since then are not covered.
 
 ## Limited by the platform
 - Auto VPN: iOS does not let one app switch another VPN app on

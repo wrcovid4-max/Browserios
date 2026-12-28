@@ -17,6 +17,7 @@ struct HomeMenuContent: View {
         return HomeMenu.info[id]?.label ?? id
     }
     private func run(_ id: String) {
+        store.countUse(HomeMenu.info[id]?.label ?? id)
         switch id {
         case "reader_view": store.openReader()
         case "save_for_offline_reading": store.saveOffline()

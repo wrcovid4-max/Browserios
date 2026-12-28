@@ -13,27 +13,28 @@ struct PageToolsButtons: View {
         if let url = session?.webView.url {
             ShareLink(item: url) { Label("Send to another device", systemImage: "square.and.arrow.up") }
         }
-        Button("Find in colour", systemImage: "highlighter") { session?.findInColour() }
+        Button("Find in colour", systemImage: "highlighter") { store.countUse("Find in colour"); session?.findInColour() }
         // Placeholders: both need Apple capabilities this build doesn't have.
         Button("Private DNS (needs Apple approval)", systemImage: "network.badge.shield.half.filled") {}
         Button("Sync between devices (needs Apple approval)", systemImage: "arrow.triangle.2.circlepath.icloud") {}
-        Button("Watch price and stock", systemImage: "tag") { session?.watchPrice() }
+        Button("Watch price and stock", systemImage: "tag") { store.countUse("Watch price and stock"); session?.watchPrice() }
         Button("Track your order", systemImage: "shippingbox") {
+            store.countUse("Track your order")
             OrdersView.show { url in _ = store.newTab(url: url, openCommandBar: false) }
         }
-        Button("Write with AI", systemImage: "square.and.pencil") { WriteWithAIView.show() }
-        Button("Connection speed test", systemImage: "speedometer") { SpeedTest.run() }
-        Button("Reopen closed tab", systemImage: "arrow.uturn.backward") { store.reopenClosedTab() }
+        Button("Write with AI", systemImage: "square.and.pencil") { store.countUse("Write with AI"); WriteWithAIView.show() }
+        Button("Connection speed test", systemImage: "speedometer") { store.countUse("Connection speed test"); SpeedTest.run() }
+        Button("Reopen closed tab", systemImage: "arrow.uturn.backward") { store.countUse("Reopen closed tab"); store.reopenClosedTab() }
             .keyboardShortcut("t", modifiers: [.command, .shift])
             .disabled(store.recentlyClosed.isEmpty)
-        Button("Hide distracting items (on / off)", systemImage: "eye.slash") { session?.toggleHideItems() }
-        Button("Find in page", systemImage: "text.magnifyingglass") { session?.findInPage() }
-        Button("Desktop / mobile site", systemImage: "desktopcomputer") { session?.toggleDesktopSite() }
+        Button("Hide distracting items (on / off)", systemImage: "eye.slash") { store.countUse("Hide distracting items (on / off)"); session?.toggleHideItems() }
+        Button("Find in page", systemImage: "text.magnifyingglass") { store.countUse("Find in page"); session?.findInPage() }
+        Button("Desktop / mobile site", systemImage: "desktopcomputer") { store.countUse("Desktop / mobile site"); session?.toggleDesktopSite() }
 #if os(iOS)
-        Button("Mark up with Pencil", systemImage: "pencil.tip.crop.circle") { session?.markUp() }
+        Button("Mark up with Pencil", systemImage: "pencil.tip.crop.circle") { store.countUse("Mark up with Pencil"); session?.markUp() }
 #endif
 #if os(iOS)
-        Button("Screenshot to Photos", systemImage: "camera.viewfinder") { session?.saveScreenshot() }
+        Button("Screenshot to Photos", systemImage: "camera.viewfinder") { store.countUse("Screenshot to Photos"); session?.saveScreenshot() }
 #endif
     }
 }
