@@ -4,13 +4,13 @@ import SwiftUI
 struct IconChoice: Identifiable, Hashable { let id: String; let label: String }
 enum AppIcons {
     static let all: [IconChoice] = [
-        ("YellowBlue", "Yellow & Blue"), ("BlackTwinkles", "Black with Twinkles"), ("OffwhiteHplus", "Off-White H+"), ("OffwhiteHminus", "Off-White H−"), ("Green", "Green"),
-        ("Christmas", "Christmas"), ("GoogleDesign", "Google Design"), ("Disco", "Disco"), ("Skeuomorphic", "Skeuomorphic"), ("DarkHplus", "Dark H+"), ("DarkHminus", "Dark H−"),
-        ("DarkYellowBlue", "Dark Yellow & Blue"), ("GoogleMerged", "Google Merged Colours"), ("Sky", "Sky"), ("Autumn", "Autumn"), ("Orange", "Orange"),
-        ("TealGlitter", "Teal Glitter"), ("StarryBlueGlow", "Starry Blue Glow"), ("NebulaGoldGlow", "Nebula Gold Glow"), ("Titanium", "Titanium"), ("Purple", "Purple"),
-        ("CosmicOrange", "Cosmic Orange"), ("Valentine", "Valentine"), ("Pink", "Pink"), ("Heart", "Heart"),
+        ("YellowBlue", "Solar Wave"), ("BlackTwinkles", "Stardust"), ("OffwhiteHplus", "Ivory Plus"), ("OffwhiteHminus", "Ivory Minus"), ("Green", "Emerald Rush"),
+        ("Christmas", "Jingle Glow"), ("GoogleDesign", "Material Pop"), ("Disco", "Disco Fever"), ("Skeuomorphic", "Retro Touch"), ("DarkHplus", "Shadow Plus"), ("DarkHminus", "Shadow Minus"),
+        ("DarkYellowBlue", "Night Voltage"), ("GoogleMerged", "Colour Fusion"), ("Sky", "Sky Drift"), ("Autumn", "Golden Fall"), ("Orange", "Citrus Blast"),
+        ("TealGlitter", "Aqua Sparkle"), ("StarryBlueGlow", "Blue Galaxy"), ("NebulaGoldGlow", "Gold Nebula"), ("Titanium", "Titan"), ("Purple", "Royal Violet"),
+        ("CosmicOrange", "Mars Blaze"), ("Valentine", "Cupid"), ("Pink", "Bubblegum"), ("Heart", "Heartbeat"),
     ].map { IconChoice(id: $0.0, label: $0.1) }
-    static let defaultChoice = IconChoice(id: "Default", label: "Hydrogen")
+    static let defaultChoice = IconChoice(id: "Default", label: "The Original")
     static var every: [IconChoice] { [defaultChoice] + all }
     static func previewName(_ c: IconChoice) -> String { c.id == "Default" ? "HydrogenMark" : "IconPreview-" + c.id }
     #if canImport(UIKit)
