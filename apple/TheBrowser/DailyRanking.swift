@@ -4,7 +4,7 @@ import Foundation
 /// The counts stay on this device.
 enum DailyRanking {
     static let defaultOrder = ["Politics", "Economy", "Technology", "Science", "Nature", "Sport"]
-    static let companyTargets = ["Wikipedia", "Website", "X", "Instagram"]
+    static let companyTargets = ["Wikipedia", "Website", "X", "Instagram", "Google Search"]
     /// Opens needed before reading habits change the order, so one tap doesn't reshuffle the paper.
     static let minOpens = 3
 
@@ -73,6 +73,7 @@ enum DailyRanking {
         guard let c = companies[symbol] else { return nil }
         switch target {
         case "Website": return c[1]
+        case "Google Search": return "https://www.google.com/search?q=%24\(symbol)"
         case "X": return "https://x.com/\(c[2])"
         case "Instagram": return "https://www.instagram.com/\(c[3])/"
         default: return "https://en.wikipedia.org/wiki/\(c[0])"
