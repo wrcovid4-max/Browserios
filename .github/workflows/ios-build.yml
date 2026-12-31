@@ -51,9 +51,16 @@ jobs:
           APP=$(ls -d /Applications/Xcode_27.1*.app 2>/dev/null | head -1)
           if [ -n "$APP" ]; then sudo xcode-select -s "$APP/Contents/Developer"; fi
       - name: Build for a real device (unsigned)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+          FX_API_KEY: ${{ secrets.FX_API_KEY }}
         run: |
+          for k in GEMINI_API_KEY TWELVE_DATA_API_KEY FX_API_KEY; do
+            if [ -n "${!k}" ]; then echo "::notice::$k is set"; else echo "::notice::$k is MISSING"; fi
+          done
           set -o pipefail
-          xcodebuild -project Hydrogen.xcodeproj -scheme Hydrogen -configuration Release -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ipa.log || { grep -E 'error:' ipa.log | sort -u | head -10 | sed 's/^/::error::/'; exit 1; }
+          xcodebuild -project Hydrogen.xcodeproj -scheme Hydrogen -configuration Release -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO GEMINI_API_KEY="$GEMINI_API_KEY" TWELVE_DATA_API_KEY="$TWELVE_DATA_API_KEY" FX_API_KEY="$FX_API_KEY" build 2>&1 | tee ipa.log || { grep -E 'error:' ipa.log | sort -u | head -10 | sed 's/^/::error::/'; exit 1; }
       - name: Package the IPA
         run: |
           # iPadOS refuses to install an app whose widget has no NSExtension entry
@@ -67,4 +74,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${{ github.run_number }}" Hydrogen.ipa --target "$GITHUB_SHA" \
-            --title "Hydrogen build ${{ github.run_number }}" --notes "Unsigned IPA from $GITHUB_SHA" --latest
+            --title "Hydrogen build ${{ github.run_number }}" --notes "Unsigned IPA from $GITHUB_SHA" --draft   # draft: only the repo owner can download
