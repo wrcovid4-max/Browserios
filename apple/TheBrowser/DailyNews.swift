@@ -56,7 +56,18 @@ private func loadMarkets(custom: [String]) async -> Markets {
     if let c = cachedMarkets, c.custom == custom, Date().timeIntervalSince(c.at) < 300 { return c.markets }
     var m = Markets()
     let td = plistKey("TWELVE_DATA_API_KEY")
-    if td.isEmpty { m.quoteError = "Market data isn't set up in this build." }
+    if td.isEmpty {
+        var last: Error = URLError(.cannotParseResponse)
+        for (sym, name) in tickers {
+            do {
+                let root = try await fetchJSON("https://query1.finance.yahoo.com/v8/finance/chart/\(sym)?range=1d&interval=1d")
+                guard let meta = ((root["chart"] as? [String: Any])?["result"] as? [[String: Any]])?.first?["meta"] as? [String: Any],
+                      let price = meta["regularMarketPrice"] as? Double, let prev = meta["chartPreviousClose"] as? Double, prev != 0 else { continue }
+                m.quotes.append(Quote(symbol: sym, name: name, price: price, change: price - prev, pct: (price - prev) / prev * 100))
+            } catch { last = error }
+        }
+        if m.quotes.isEmpty { m.quoteError = friendly(last, "Market data") }
+    }
     else {
         do {
             let syms = tickers.map { $0.0 }.joined(separator: ",")
@@ -71,16 +82,13 @@ private func loadMarkets(custom: [String]) async -> Markets {
         } catch { m.quoteError = friendly(error, "Market data") }
     }
     let fx = plistKey("FX_API_KEY")
-    if fx.isEmpty { m.rateError = "Exchange rates aren't set up in this build." }
-    else {
-        do {
-            let root = try await fetchJSON("https://v6.exchangerate-api.com/v6/\(fx)/latest/USD")
+    do {
+            let root = try await fetchJSON(fx.isEmpty ? "https://open.er-api.com/v6/latest/USD" : "https://v6.exchangerate-api.com/v6/\(fx)/latest/USD")
             if (root["error-type"] as? String)?.contains("quota") == true { throw RateLimited() }
-            guard (root["result"] as? String) == "success", let cr = root["conversion_rates"] as? [String: Any] else { throw URLError(.cannotParseResponse) }
+            guard (root["result"] as? String) == "success", let cr = root[fx.isEmpty ? "rates" : "conversion_rates"] as? [String: Any] else { throw URLError(.cannotParseResponse) }
             for c in ["IRR", "SAR", "PKR", "CNY", "EUR", "INR", "GBP"] + custom { if let v = cr[c] as? Double { m.rates[c] = v } }
             if let irr = m.rates["IRR"] { m.rates["TMN"] = irr / 10 } // 1 Toman = 10 Rials
         } catch { m.rateError = friendly(error, "Exchange rates") }
-    }
     // Prayer times: Dawn's page has three tables in a fixed order (Jafariya, Hanafi, Shafi'i).
     do {
         guard let u = URL(string: dawnPrayers) else { throw URLError(.badURL) }
@@ -321,7 +329,7 @@ private struct NewsPaperView: View {
                                 }.foregroundColor(ink).padding(.vertical, 3).contentShape(Rectangle()) }.buttonStyle(.plain)
                                 Rectangle().fill(ink.opacity(0.25)).frame(height: 1)
                             }
-                            Text("Latest quotes from Twelve Data; may be delayed.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
+                            Text(plistKey("TWELVE_DATA_API_KEY").isEmpty ? "Latest quotes from Yahoo Finance; may be delayed." : "Latest quotes from Twelve Data; may be delayed.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
                         }
                     } else { note("Setting the type…") }
 
@@ -339,7 +347,7 @@ private struct NewsPaperView: View {
                                     }.foregroundColor(ink)
                                 }
                             }
-                            Text("Iranian figures follow the rates provider; the open-market rate in Iran can differ.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).padding(.top, 4)
+                            Button { onOpenLink("https://www.exchangerate-api.com") } label: { Text("Rates By Exchange Rate API. Iranian figures follow that provider; the open-market rate in Iran can differ.").font(PaperLook.font(size: 10).italic()).foregroundColor(ink.opacity(0.7)).multilineTextAlignment(.leading) }.buttonStyle(.plain).padding(.top, 4)
                         }
                     } else { note("Setting the type…") }
 
