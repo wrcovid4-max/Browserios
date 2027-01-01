@@ -3,7 +3,7 @@ import Foundation
 /// Orders Daily Hydrogen by topic (the same rules as on Android): the person's own order, or what they open most.
 /// The counts stay on this device.
 enum DailyRanking {
-    static let defaultOrder = ["Politics", "Economy", "Technology", "Science", "Nature", "Sport"]
+    static let defaultOrder = ["Politics", "Cyber Crime", "Economy", "Technology", "Science", "Nature", "Sport"]
     static let companyTargets = ["Wikipedia", "Website", "X", "Instagram", "Google Search"]
     /// Opens needed before reading habits change the order, so one tap doesn't reshuffle the paper.
     static let minOpens = 3
@@ -13,6 +13,7 @@ enum DailyRanking {
 
     static func topic(group: String, section: String) -> String {
         let g = group.uppercased(), s = section.uppercased()
+        if g == "CYBER CRIME" { return "Cyber Crime" }
         if g.hasPrefix("TECH") { return "Technology" }
         if g == "SCIENCE" { return "Science" }
         if g == "NATURE" { return "Nature" }
@@ -23,7 +24,9 @@ enum DailyRanking {
     /// A saved order with unknown names dropped and missing topics added at the end.
     static func clean(_ saved: String) -> [String] {
         var seen = Set<String>()
-        return (saved.split(separator: ",").map(String.init).filter(defaultOrder.contains) + defaultOrder).filter { seen.insert($0).inserted }
+        var kept = saved.split(separator: ",").map(String.init).filter(defaultOrder.contains)
+        if !kept.isEmpty && !kept.contains("Cyber Crime") { kept.insert("Cyber Crime", at: 1) } // saved before the section existed
+        return (kept + defaultOrder).filter { seen.insert($0).inserted }
     }
 
     static func opens(_ saved: String) -> [String: Int] {
